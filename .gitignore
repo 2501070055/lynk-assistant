@@ -11,6 +11,16 @@ lynk_credentials_*.json
 .env
 *.pem
 
+# 电脑端工具本地产物
+desktop/session.json
+desktop/.lynk_bind_state.json
+desktop/__pycache__/
+desktop/build/__pycache__/
+desktop/dist*/
+desktop/build/build_bind*/
+desktop/build/build_win7/
+desktop/build/spec*/
+
 # 日志与备份
 *.log
 *.bak

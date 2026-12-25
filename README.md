@@ -8,7 +8,7 @@
 - 领克账号登录：短信验证码登录（极验滑块）、导入登录 HAR/凭据（APP / 领克小程序 token 自动识别）
 - 每日任务：签到、文章分享、领地伙伴打卡、文章评论、补签、领券
 - 定时任务：六项任务独立时间开关；新用户按 openid 分散默认时间，避免同一时刻集中并发
-- 电脑微信小程序内存扫描工具：导出 HAR 或联动绑定（8 位一次性绑定码）
+- 电脑微信小程序内存扫描工具（`desktop/`）：导出 HAR 或联动绑定（8 位一次性绑定码），详见 [`desktop/README.md`](desktop/README.md)
 - 邮件通知：SMTP 配置、定时任务合集邮件、授权到期提醒
 - 任务授权：新用户免费试用、申请授权（管理员审批）、激励视频广告加天数
 - 隐私同意管理：按版本记录同意/撤回，敏感动作前确认
@@ -24,6 +24,7 @@
 │  ├─ custom-tab-bar/
 │  └─ utils/                    api 云函数封装、har 解析、dashboard-format 等
 ├─ cloudfunctions/lynkApi/      云函数：入口、业务模块、领克接口客户端
+├─ desktop/                     电脑端工具源码：内存扫描 / HAR 导出 / 电脑设备同步绑定 / refreshToken 保活
 ├─ scripts/                     本地只读校验脚本（契约检查 / 行为检查 / 冒烟）
 ├─ cloudbaserc.json             云开发部署配置（占位）
 └─ project.config.json          微信开发者工具项目配置（占位）
@@ -41,6 +42,7 @@
 | `cloudfunctions/lynkApi/lib/constants.js` → `ADMIN_MOBILE` | `13800138000` | 管理员手机号（领克登录手机号；免授权判定） |
 | `cloudfunctions/lynkApi/lib/constants.js` → `DEFAULT_DEV_OPENIDS` | `[]` | 可选：管理员微信 OpenID 列表（可留空） |
 | `miniprogram/pages/declaration/declaration.wxml` | `YOUR_QQ` | 隐私声明中的联系 QQ 号 |
+| `desktop/lynk_mp_har.py` → `DEFAULT_CLOUD_HTTP_URL` | `your-cloud-env-id` | 云函数 HTTP 网关地址（也可用 `--cloud-url` / 环境变量 `LYNK_CLOUD_HTTP_URL`） |
 
 其他运行期配置（不随源码提供，请在小程序「通知」页或云数据库自行配置）：
 
@@ -70,7 +72,7 @@ node scripts/smoke-readonly.js ./your-login.har
 
 ## 安全与隐私说明
 
-- 本仓库**不包含**任何登录凭据、token/refreshToken、手机号、OpenID、邮箱、SMTP 授权码、广告位 ID、云环境 ID、小程序 AppID、管理后台数据或调试导出文件。
+- 本仓库**不包含**任何登录凭据、token/refreshToken、手机号、OpenID、邮箱、SMTP 授权码、广告位 ID、云环境 ID、小程序 AppID、设备访问密钥、管理后台数据或调试导出文件。
 - 源码中仅保留功能所需占位符与公开的第三方信息（如领克小程序 AppID），实际部署后请将凭据仅保存在你自己的云开发数据库中。
 - 请勿在 issue、截图或日志中提交任何真实账号凭据。
 
