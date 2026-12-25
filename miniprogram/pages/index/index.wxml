@@ -1,0 +1,206 @@
+<!-- 开屏聚光过渡：1 秒内完成，不阻塞交互 -->
+<view class="splash" wx:if="{{splashShow}}" aria-hidden="true"><view class="splash-core"></view></view>
+
+<view class="page">
+  <!-- 7:3 非对称 Hero：车线条大图主导，文案收在左侧 30% -->
+  <view class="hero hero-panel">
+    <image class="hero-bg" src="/assets/bg-hero-line.png" mode="aspectFill" />
+    <view class="hero-content">
+      <view class="hero-eyebrow">DAILY · CONSOLE</view>
+      <view class="hero-title">控制台</view>
+      <view class="hero-sub">{{logged && displayName ? displayName : '账号总览'}}</view>
+      <view class="hero-meta">{{logged && fetchedAt ? '更新于 ' + fetchedAt : 'DAILY ASSISTANT'}}</view>
+    </view>
+  </view>
+
+  <!-- 微信登录门禁 -->
+  <view wx:if="{{!logged}}" class="card offset-l ant-empty-login">
+    <view class="ant-empty-icon"></view>
+    <view class="card-title">请先完成微信登录</view>
+    <view class="card-sub" style="text-align:center">控制台数据仅对你的微信身份可见，登录后即可查看</view>
+    <button class="btn btn-primary btn-block" style="margin-top:28rpx" bindtap="goMine">前往「我的」登录</button>
+  </view>
+
+  <block wx:if="{{logged}}">
+    <!-- 首次聚合加载骨架屏：避免长时间空白 -->
+    <block wx:if="{{loading && !configured && !calendarLoaded && !tip}}">
+      <view class="card skeleton-card" aria-hidden="true">
+        <view class="sk-row">
+          <view class="sk-line sk-w40"></view>
+          <view class="sk-pill"></view>
+        </view>
+        <view class="sk-grid">
+          <view class="sk-block" wx:for="{{[1, 2, 3, 4]}}" wx:key="*this"></view>
+        </view>
+        <view class="sk-line sk-w80"></view>
+        <view class="sk-line sk-w60"></view>
+      </view>
+      <view class="card skeleton-card" aria-hidden="true">
+        <view class="sk-line sk-w30"></view>
+        <view class="sk-line sk-w100"></view>
+        <view class="sk-line sk-w70"></view>
+      </view>
+    </block>
+    <block wx:else>
+    <!-- 授权不足提醒 -->
+    <view wx:if="{{authLow && !mailConfigured}}" class="notice-bar" bindtap="goNotice">
+      授权仅剩 {{authLowDays}} 天，尚未配置邮箱无法接收提醒，点此前往「通知」页配置 →
+    </view>
+    <view wx:elif="{{authLow}}" class="auth-low-bar">授权仅剩 {{authLowDays}} 天，每日任务与定时任务即将不可用，请尽快申请授权或看广告续期</view>
+
+    <!-- 凭据过期 7 天宽限期提醒 -->
+    <view wx:if="{{configured && credentialExpired && credentialDeleteDays > 0}}" class="ant-alert ant-alert-error" bindtap="goConfig">
+      领克凭据已过期，{{credentialDeleteDays}} 天后将自动删除并清除关联配置，点此前往「账号」页重新登录 →
+    </view>
+    <view wx:elif="{{configured && credentialExpired}}" class="ant-alert ant-alert-error" bindtap="goConfig">
+      领克凭据已过期，即将自动删除并清除关联配置，点此前往「账号」页重新登录 →
+    </view>
+
+    <!-- 公告 -->
+    <view class="card offset-r notice-card">
+      <view class="row-between">
+        <view class="card-title">公告</view>
+        <text wx:if="{{notice.canEdit && !noticeEditing}}" class="ant-link" bindtap="editNotice">编辑</text>
+      </view>
+      <block wx:if="{{noticeEditing}}">
+        <textarea class="input textarea notice-editor" placeholder="输入公告内容（最多 2000 字）" maxlength="2000" value="{{noticeDraft}}" bindinput="onNoticeInput" auto-height />
+        <view class="btn-row">
+          <button class="btn btn-primary" bindtap="saveNotice">保存</button>
+          <button class="btn btn-default" bindtap="cancelNotice">取消</button>
+        </view>
+      </block>
+      <block wx:else>
+        <view wx:if="{{notice.content}}" class="notice-content">{{notice.content}}</view>
+        <view wx:else class="notice-content notice-empty">暂无公告</view>
+      </block>
+    </view>
+
+    <view wx:if="{{!configured}}" class="ant-alert ant-alert-info" bindtap="goConfig">
+      尚未登录领克账号，前往「账号」页登录 →
+    </view>
+
+    <block wx:if="{{configured}}">
+      <view wx:if="{{tip}}" class="ant-alert ant-alert-warning">{{tip}}</view>
+
+      <!-- 账号状态：2×2 指标栅格 -->
+      <view class="card">
+        <view class="row-between">
+          <view class="card-title">账号状态</view>
+          <view class="row" style="gap:16rpx">
+            <text class="ant-link {{tokenInvalid ? 'is-disabled' : ''}}" bindtap="{{tokenInvalid ? '' : 'loadStatus'}}">{{loading ? '查询中' : (tokenInvalid ? '已失效' : '刷新')}}</text>
+            <text class="ant-tag {{signed ? 'ant-tag-success' : ''}}">{{signed ? '今日已签到' : '今日未签到'}}</text>
+          </view>
+        </view>
+        <view class="grid-2" style="margin-top:24rpx">
+          <view class="cell">
+            <view class="metric">
+              <view class="metric-label">连续签到</view>
+              <view class="metric-value accent">{{continueDays}}<text class="metric-unit">天</text></view>
+            </view>
+          </view>
+          <view class="cell">
+            <view class="metric">
+              <view class="metric-label">补签卡</view>
+              <view class="metric-value">{{signCards}}<text class="metric-unit">张</text></view>
+            </view>
+          </view>
+          <view class="cell">
+            <view class="metric">
+              <view class="metric-label">Co 积分</view>
+              <view class="metric-value">{{energy}}</view>
+            </view>
+          </view>
+          <view class="cell">
+            <view class="metric">
+              <view class="metric-label">成长值</view>
+              <view class="metric-value">{{growth}}</view>
+            </view>
+          </view>
+        </view>
+        <view class="row-between" style="margin-top:24rpx">
+          <text class="hint" style="margin:0">成长等级 {{levelName}}</text>
+          <text wx:if="{{fetchedAt}}" class="mono-note">{{fetchedAt}}</text>
+        </view>
+        <view wx:if="{{warnings.length}}" class="ant-alert ant-alert-warning">部分状态获取异常：{{warnings}}</view>
+      </view>
+
+      <!-- 任务进度 -->
+      <view class="card offset-l">
+        <view class="section-title"><text>任务进度</text><text class="hint" style="margin:0">来自账号任务中心</text></view>
+        <view wx:if="{{tasks.length === 0}}" class="empty">登录后即可查看任务进度</view>
+        <view wx:for="{{tasks}}" wx:key="name" class="task-progress-item">
+          <view class="row-between">
+            <view class="task-name">{{item.name}}</view>
+            <view class="task-percent {{item.done ? 'done' : ''}}">{{item.percent}}%</view>
+          </view>
+          <view class="ant-progress-track">
+            <view class="ant-progress-fill {{item.done ? 'done' : ''}}" style="width:{{item.percent}}%"></view>
+          </view>
+          <view class="row-between" style="margin-top:8rpx">
+            <text class="task-desc">{{item.desc || '任务进度'}}</text>
+            <text class="task-state">{{item.process}}</text>
+          </view>
+        </view>
+      </view>
+
+      <!-- 每日任务：默认展开；任务行由 components/task-row 数据驱动渲染 -->
+      <view class="card">
+        <view class="card-fold-head" bindtap="toggleDailyTasksFold" role="button" aria-expanded="{{dailyTasksExpanded}}">
+          <view class="card-fold-main">
+            <view class="card-title">每日任务</view>
+            <view class="card-sub">签到、分享、打卡与评论加精，可获得积分与成长值</view>
+          </view>
+          <view class="fold-state">
+            <text class="fold-text">{{dailyTasksExpanded ? '收起' : '展开'}}</text>
+            <view class="fold-arrow {{dailyTasksExpanded ? 'open' : ''}}"></view>
+          </view>
+        </view>
+        <view wx:if="{{dailyTasksExpanded}}" class="fold-body">
+          <task-row wx:for="{{taskRows}}" wx:key="kind" item="{{item}}" bind:action="onTaskAction" />
+          <view class="history-entry" bindtap="goHistory" role="button">
+            <text class="history-entry-text">查看全部任务历史</text>
+            <text class="history-entry-arrow">→</text>
+          </view>
+        </view>
+      </view>
+
+      <!-- 月度签到日历（组件渲染，数据来自 dashboard 聚合） -->
+      <sign-calendar
+        id="signCalendar"
+        title="{{calendarTitle}}"
+        weekdays="{{calendarWeekdays}}"
+        cells="{{calendar}}"
+        signed-count="{{calendarSigned}}"
+        missed-count="{{calendarMissed}}"
+        loading="{{calendarLoading}}"
+        error="{{calendarError}}"
+        is-current="{{calendarIsCurrent}}"
+        can-prev="{{calCanPrev}}"
+        can-next="{{calCanNext}}"
+        bind:prev="prevMonth"
+        bind:next="nextMonth"
+        bind:back="backToCurrentMonth"
+        bind:reload="reloadCalendarView"
+        bind:daytap="onCalendarDayTap"
+      />
+
+      <!-- 定时任务：默认折叠 -->
+      <view class="card">
+        <view class="card-fold-head" bindtap="toggleScheduleTasksFold" role="button" aria-expanded="{{scheduleTasksExpanded}}">
+          <view class="card-fold-main">
+            <view class="card-title">定时任务</view>
+            <view class="card-sub">云函数每天按各自设定的时间自动执行（约 10 分钟内触发）</view>
+          </view>
+          <view class="fold-state">
+            <text class="fold-text">{{scheduleTasksExpanded ? '收起' : '展开'}}</text>
+            <view class="fold-arrow {{scheduleTasksExpanded ? 'open' : ''}}"></view>
+          </view>
+        </view>
+        <view wx:if="{{scheduleTasksExpanded}}" class="fold-body">
+        <schedule-panel id="schedulePanel" items="{{scheduleItems}}" bind:toggle="onScheduleToggle" bind:timechange="onScheduleTimeChange" />
+        </view>
+      </view>
+    </block>
+    </block>
+  </block>
+</view>

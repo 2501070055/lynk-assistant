@@ -1,0 +1,19 @@
+<view class="history-block">
+  <view class="history-head" bindtap="onToggle" role="button" aria-expanded="{{expanded}}">
+    <text class="history-title">{{title}}</text>
+    <text class="history-toggle">{{expanded ? '收起' : '展开'}} · {{countText}}</text>
+  </view>
+  <view wx:if="{{expanded}}">
+    <view wx:if="{{items.length === 0}}" class="history-empty">{{emptyText}}</view>
+    <view wx:else class="history-list">
+      <view wx:for="{{items}}" wx:key="key" class="history-item">
+        <view class="history-item-main">
+          <text class="history-date mono">{{item.date}}</text>
+          <text class="history-badge {{item.badgeClass}}">{{item.badge}}</text>
+        </view>
+        <view wx:if="{{item.sub}}" class="history-sub">{{item.sub}}</view>
+        <view wx:if="{{item.content}}" class="history-content">{{item.content}}</view>
+      </view>
+    </view>
+  </view>
+</view>

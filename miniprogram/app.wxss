@@ -1,0 +1,537 @@
+/* app.wxss — Ly-ZR助手 · 企业级设计系统
+ * 设计语言：单主色（深墨蓝）/ 中性灰阶 / 二八配色 / 栅格间距 / 同心圆角
+ * 质感：淡彩柔光底 + 液态玻璃卡片（高光棱 + 低饱和彩光阴影），不用磨砂模糊
+ * 字体：英文无衬线，数字等宽；按钮文字严格 flex 双向居中
+ */
+
+page {
+  /* ---- 唯一主色：深墨蓝 ---- */
+  --brand: #1f3a5f;
+  --brand-deep: #152c4a;
+  --brand-ink: #0f2138;
+  --brand-soft: #eef2f7;
+  --brand-soft-2: #e3eaf3;
+  --brand-line: #cdd9e8;
+  --brand-on: #ffffff;
+
+  /* ---- 中性灰阶（占 80%）---- */
+  --ink: #16243a;
+  --ink-2: #3b4a60;
+  --sub: #5f6b7d;   /* 4.9:1 on canvas / 5.4:1 on surface — WCAG AA */
+  --faint: #667085; /* 4.51:1 on canvas / 4.97:1 on surface — WCAG AA */
+  --line: #eceff4;
+  --line-strong: #dde3ec;
+  --bg: #f2f4f7;
+  --surface: #ffffff;
+
+  /* ---- 语义色：同色系低饱和，不引入新主色 ---- */
+  --success: #2e7d5b;
+  --success-bg: #eaf4ef;
+  --success-line: #c6e4d6;
+  --warning: #8c5d15; /* 5.24:1 on warning bg — WCAG AA */
+  --warning-bg: #fbf5e8;
+  --warning-line: #ecdcb6;
+  --danger: #b4483d;
+  --danger-bg: #fbedeb;
+  --danger-line: #ecc9c4;
+  --info: #1f3a5f;
+  --info-bg: #eef2f7;
+  --info-line: #cdd9e8;
+  --switch-off: #cfd6e0;
+
+  /* ---- 液态玻璃：高光棱 + 低饱和彩光阴影 ---- */
+  --glass-bg: rgba(255, 255, 255, 0.82);
+  --glass-bg-solid: #ffffff;
+  --glass-hair: inset 0 1rpx 0 0 rgba(255,255,255,.9), inset 0 -1rpx 0 0 rgba(31,58,95,.05);
+  --glass-shadow: 0 18rpx 48rpx -24rpx rgba(31,58,95,.28), 0 4rpx 12rpx -6rpx rgba(31,58,95,.10);
+
+  /* ---- 栅格：8rpx 基准 ---- */
+  --sp-1: 8rpx;  --sp-2: 16rpx; --sp-3: 24rpx;
+  --sp-4: 32rpx; --sp-5: 48rpx; --sp-6: 64rpx;
+
+  /* ---- 同心圆角：卡片 28 / 内块 20 / 控件 12 ---- */
+  --r-card: 28rpx;
+  --r-inner: 20rpx;
+  --r-ctrl: 12rpx;
+  --r-pill: 999rpx;
+
+  /* ---- 字体：英文无衬线 / 数字等宽 ---- */
+  --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+  --font-num: "SF Mono", "Roboto Mono", "Menlo", "Consolas", "Courier New", monospace;
+
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  /* 禁止 iOS/Android 自动放大正文，保证各设备字号与行高一致 */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* 淡彩柔光底：仅在主色相内做极淡光晕，不做花哨渐变 */
+.page {
+  position: relative;
+  min-height: 100vh;
+  /* 底部留出 dock 栏高度 + 安全区，避免内容被遮挡 */
+  padding: var(--sp-3) var(--sp-3) calc(112rpx + env(safe-area-inset-bottom) + var(--sp-5));
+  /* 老版本安卓/iOS 不支持 env() 时退回 constant()，再退回固定高度 */
+  padding-bottom: calc(112rpx + constant(safe-area-inset-bottom) + var(--sp-5));
+  padding-bottom: calc(112rpx + env(safe-area-inset-bottom) + var(--sp-5));
+  box-sizing: border-box;
+}
+.page::before {
+  content: '';
+  position: absolute;
+  top: -120rpx; left: -80rpx; right: -80rpx; height: 520rpx;
+  background: radial-gradient(60% 60% at 30% 0%, rgba(31, 58, 95, .07) 0%, rgba(31, 58, 95, 0) 70%);
+  pointer-events: none;
+  z-index: 0;
+}
+/* 仅让内容区顶层元素浮于 .page::before 光晕之上。
+ * 不要给所有后代强制 position/z-index：会覆盖开关圆点等绝对定位元素，
+ * 并产生大量层叠上下文，在低端 WebView / PC 微信中易引发合成残影与文字重叠。 */
+.page > view, .page > button, .page > input, .page > textarea, .page > text { position: relative; z-index: 1; }
+
+/* ===================== 开屏聚光过渡（每次进入前台播放） ===================== */
+.splash {
+  position: fixed; left: 0; top: 0; right: 0; bottom: 0;
+  z-index: 3000; background: var(--bg);
+  display: flex; align-items: center; justify-content: center;
+  animation: splashFade .95s ease forwards; pointer-events: none;
+}
+.splash-core {
+  width: 120rpx; height: 120rpx; border-radius: 50%;
+  background: radial-gradient(circle, var(--brand) 0%, var(--brand-deep) 60%, transparent 72%);
+  animation: splashFocus .9s cubic-bezier(.22, .8, .3, 1) forwards;
+}
+@keyframes splashFocus {
+  0%   { transform: scale(.2); opacity: 0; }
+  45%  { transform: scale(1);  opacity: 1; }
+  100% { transform: scale(9);  opacity: 0; }
+}
+@keyframes splashFade {
+  0%   { opacity: 1; }
+  70%  { opacity: 1; }
+  100% { opacity: 0; visibility: hidden; }
+}
+
+/* ===================== Hero：大图主导 + 7:3 非对称 ===================== */
+.hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--r-card);
+  padding: 40rpx 36rpx 36rpx;
+  margin-bottom: var(--sp-3);
+  background: linear-gradient(155deg, var(--brand) 0%, var(--brand-deep) 100%);
+  color: var(--brand-on);
+  box-shadow: var(--glass-shadow);
+  min-height: 232rpx;
+  display: flex;
+  align-items: flex-end;
+}
+.hero-panel { background: linear-gradient(155deg, var(--brand) 0%, var(--brand-deep) 100%); }
+.hero-bg {
+  position: absolute; right: -60rpx; bottom: -40rpx;
+  width: 76%; height: 128%; z-index: 0;
+  opacity: .34;
+}
+.hero::after {
+  content: '';
+  position: absolute; right: -40rpx; top: -120rpx;
+  width: 320rpx; height: 320rpx; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,255,255,.16) 0%, rgba(255,255,255,0) 68%);
+  pointer-events: none; z-index: 0;
+}
+.hero-content { position: relative; z-index: 1; width: 68%; }
+.hero-eyebrow {
+  font-size: 20rpx; letter-spacing: 4rpx; text-transform: uppercase;
+  color: rgba(255,255,255,.6); font-weight: 500;
+}
+.hero-title { font-size: 24rpx; color: rgba(255,255,255,.82); font-weight: 500; margin-top: 10rpx; }
+.hero-sub { font-size: 42rpx; font-weight: 600; margin-top: 8rpx; line-height: 1.24; }
+.hero-meta {
+  font-family: var(--font-num); font-size: 22rpx; color: rgba(255,255,255,.62);
+  margin-top: 16rpx; letter-spacing: 1rpx;
+}
+
+/* ===================== Card：液态玻璃 ===================== */
+.card {
+  background: var(--glass-bg);
+  border-radius: var(--r-card);
+  padding: var(--sp-4);
+  margin-bottom: var(--sp-3);
+  box-shadow: var(--glass-hair), var(--glass-shadow);
+}
+/* 卡片入场：轻微上浮的飞行轨迹感（0.28s） */
+@keyframes cardEnter {
+  from { opacity: 0; transform: translateY(14rpx); }
+  to { opacity: 1; transform: translateY(0); }
+}
+/* 仅入场时播放；不用 both，避免动画结束后遗留 transform 合成层 */
+.card { animation: cardEnter .28s cubic-bezier(.22, .8, .3, 1) backwards; }
+/* 卡片统一宽度：历史 offset 类保留兼容，但取消错位留白，与普通卡片同宽 */
+.card.offset-r, .card.offset-l { margin-left: 0; margin-right: 0; }
+.card.tight { padding: var(--sp-3); }
+
+.card-title { font-size: 30rpx; font-weight: 600; color: var(--ink); line-height: 1.25; }
+.card-sub { font-size: 24rpx; color: var(--sub); margin-top: 8rpx; line-height: 1.6; }
+.section-title {
+  font-size: 26rpx; color: var(--ink-2); font-weight: 600;
+  margin: 4rpx 4rpx 16rpx; display: flex; align-items: center; justify-content: space-between;
+}
+
+/* ===================== Grid / Metric ===================== */
+.grid-2 { display: flex; flex-wrap: wrap; margin: -8rpx; }
+.grid-2 .cell { width: calc(50% - 16rpx); margin: 8rpx; }
+.metric {
+  background: var(--brand-soft);
+  border-radius: var(--r-inner);
+  padding: 24rpx 22rpx; box-sizing: border-box;
+  min-height: 128rpx; display: flex; flex-direction: column; justify-content: center;
+}
+.metric-label { font-size: 24rpx; color: var(--sub); }
+.metric-value {
+  font-family: var(--font-num); font-size: 46rpx; font-weight: 600;
+  margin-top: 10rpx; color: var(--ink); line-height: 1.1; font-variant-numeric: tabular-nums;
+}
+.metric-value.accent { color: var(--brand); }
+.metric-unit { font-size: 22rpx; color: var(--sub); margin-left: 8rpx; font-weight: 400; font-family: var(--font-sans); }
+
+/* ===================== 布局工具 ===================== */
+.row { display: flex; align-items: center; }
+.row-between { display: flex; align-items: center; justify-content: space-between; }
+.flex-1 { flex: 1; }
+.ant-card-head { align-items: flex-start; gap: 20rpx; flex-wrap: nowrap; width: 100%; box-sizing: border-box; }
+.ant-card-head-title { flex: 1 1 auto; min-width: 0; padding-right: 8rpx; }
+.ant-head-btn {
+  flex-shrink: 0; margin: 0; height: 60rpx; min-height: 60rpx; line-height: 1.4;
+  padding: 0 28rpx; font-size: 25rpx; min-width: 120rpx;
+  display: flex; align-items: center; justify-content: center;
+}
+
+/* ===================== 任务行 ===================== */
+.task-row {
+  display: flex; align-items: center; padding: 22rpx 0;
+  border-bottom: 1rpx solid var(--line);
+}
+.task-row:last-child { border-bottom: none; }
+.task-dot { width: 14rpx; height: 14rpx; border-radius: 50%; background: var(--line-strong); margin-right: 18rpx; flex-shrink: 0; }
+.task-dot.done { background: var(--success); }
+.task-dot.fail { background: var(--danger); }
+.task-name { font-size: 28rpx; color: var(--ink); font-weight: 500; }
+.task-desc { font-size: 23rpx; color: var(--sub); margin-top: 6rpx; }
+.task-state { font-size: 22rpx; padding: 8rpx 20rpx; border-radius: var(--r-pill); background: var(--brand-soft); color: var(--ink-2); }
+.task-state.done { background: var(--success-bg); color: var(--success); }
+.task-state.fail { background: var(--danger-bg); color: var(--danger); }
+
+/* ===================== Button =====================
+ * 微信 button 自带 padding/line-height，统一清零并 flex 双向居中。
+ * 点击原位缩放 0.2s（ Enterprises 微交互），不用渐变。
+ */
+button, button.btn, button.btn[size=mini], button.ant-head-btn[size=mini] {
+  display: flex; flex-direction: row; align-items: center; justify-content: center;
+  text-align: center; box-sizing: border-box; padding: 0 32rpx; margin: 0;
+  line-height: 1.4; transition: transform .2s cubic-bezier(.22, .8, .3, 1), opacity .2s, background .2s;
+  /* 跨端一致：去掉系统按钮默认样式，文字强制单行居中，避免安卓/iOS 换行重叠 */
+  font-family: var(--font-sans);
+  white-space: nowrap;
+  overflow: hidden;
+  -webkit-appearance: none;
+  appearance: none;
+}
+button::after { border: none; }
+button.btn[size=mini], button.ant-head-btn[size=mini] {
+  height: 72rpx; min-height: 72rpx; font-size: 26rpx; padding: 0 26rpx;
+}
+
+.btn {
+  display: flex; flex-direction: row; align-items: center; justify-content: center;
+  text-align: center; box-sizing: border-box; font-size: 28rpx; font-weight: 600;
+  border-radius: var(--r-ctrl); padding: 16rpx 32rpx; margin: 0; line-height: 1.4;
+  /* 用 min-height 代替固定 height：不同系统字体行高不同也不会裁切或挤压文字 */
+  height: auto; min-height: 88rpx;
+  border: 1rpx solid transparent;
+}
+.btn:active { transform: scale(.97); }
+.btn::after { border: none; }
+.btn-primary { background: var(--brand); color: var(--brand-on); }
+.btn-primary:active { background: var(--brand-deep); }
+.btn-default { background: var(--surface); color: var(--ink-2); border: 1rpx solid var(--line-strong); }
+.btn-default:active { color: var(--brand); background: var(--brand-soft); }
+.btn-block { width: 100%; }
+.btn-wrap { width: 100%; white-space: nowrap; height: auto; min-height: 88rpx; padding: 18rpx 12rpx; font-size: 25rpx; letter-spacing: 0; }
+.btn-wrap-text { white-space: nowrap; flex-shrink: 0; }
+.btn[disabled] { opacity: .45; transform: none; }
+/* 任务完成态：禁用后仍保持清晰可读的绿色完成样式 */
+.btn-done { background: var(--success-bg); color: var(--success); border: 1rpx solid var(--success-line); }
+.btn.btn-done[disabled] { opacity: 1; color: var(--success); background: var(--success-bg); }
+/* ============ 全站按钮行：唯一设计语言，所有页面共用，页面级禁止覆盖 ============
+ * 规则：一行最多 5 个按钮；无论几个按钮都等分占满整行；按钮文字强制不换行（过长省略）；
+ *       行宽 100% + border-box，锁死在卡片内容区内不越界。
+ * 例外：滑块（switch）靠右布局走 .task-row-head / .card-fold-head / .token-check-time 等独立类，
+ *       不在本规则内，不受影响。 */
+.btn-row {
+  display: flex; flex-wrap: nowrap; gap: 14rpx;
+  margin-top: 24rpx; width: 100%; box-sizing: border-box;
+}
+.btn-row .btn {
+  flex: 1 1 0; min-width: 0; max-width: none;
+  height: 80rpx; min-height: 80rpx; padding: 0 10rpx;
+  font-size: 26rpx; box-sizing: border-box;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+/* 兼容历史类名：等同默认按钮行，不再提供右对齐/换行变体 */
+.btn-row.justify-end, .btn-row.nowrap, .btn-row-right { justify-content: flex-start; flex-wrap: nowrap; }
+.ant-head-btn {
+  height: 60rpx; min-height: 60rpx; line-height: 1.4; padding: 0 28rpx;
+  font-size: 25rpx; border-radius: var(--r-ctrl);
+  display: flex; align-items: center; justify-content: center; text-align: center;
+}
+
+/* ===================== Switch：水滴表面张力动效 ===================== */
+/* 外层负责扩大触控热区（88rpx 高），内层保持视觉尺寸 */
+.ui-switch-hit {
+  width: 112rpx; height: 88rpx; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: flex-end;
+  margin: -14rpx 0; box-sizing: border-box;
+}
+.ui-switch {
+  width: 92rpx; height: 52rpx; flex-shrink: 0; box-sizing: border-box;
+  border-radius: var(--r-pill); background: var(--switch-off);
+  position: relative; transition: background .26s ease;
+}
+.ui-switch.on { background: var(--brand); }
+.ui-switch-knob {
+  position: absolute; top: 4rpx; left: 4rpx;
+  width: 44rpx; height: 44rpx; border-radius: 50%;
+  background: var(--surface); box-shadow: 0 3rpx 10rpx -2rpx rgba(15, 33, 56, .35);
+  transition: left .34s cubic-bezier(.34, 1.56, .64, 1), width .18s ease, border-radius .18s ease;
+}
+/* 水滴张力：拖动瞬间被拉长（兼容直接点开关与点击外层热区两种结构） */
+.ui-switch:active .ui-switch-knob, .ui-switch-hit:active .ui-switch-knob { width: 54rpx; border-radius: 26rpx 22rpx 22rpx 26rpx; }
+.ui-switch.on .ui-switch-knob { left: 44rpx; }
+.ui-switch.on:active .ui-switch-knob, .ui-switch-hit:active .ui-switch.on .ui-switch-knob { left: 34rpx; border-radius: 22rpx 26rpx 26rpx 22rpx; }
+
+/* ===================== Input / Textarea ===================== */
+.input {
+  width: 100%; box-sizing: border-box; background: var(--surface);
+  border: 1rpx solid var(--line-strong); border-radius: var(--r-ctrl);
+  padding: 18rpx 22rpx; font-size: 28rpx; line-height: 1.5;
+  min-height: 88rpx; margin-top: 16rpx; color: var(--ink);
+  transition: border-color .2s, box-shadow .2s;
+}
+.input:focus { border-color: var(--brand); box-shadow: 0 0 0 4rpx rgba(31, 58, 95, .08); }
+.textarea { min-height: 240rpx; line-height: 1.6; font-size: 27rpx; }
+.label { font-size: 25rpx; font-weight: 600; color: var(--ink-2); }
+.hint { font-size: 23rpx; color: var(--sub); line-height: 1.7; margin-top: 12rpx; }
+.ant-link { font-size: 25rpx; color: var(--brand); font-weight: 500; }
+
+/* ===================== Tag ===================== */
+.ant-tag {
+  font-size: 21rpx; padding: 7rpx 20rpx; border-radius: var(--r-pill);
+  background: var(--brand-soft); color: var(--ink-2); border: 1rpx solid transparent;
+  display: inline-flex; align-items: center; justify-content: center;
+  flex: 0 0 auto; flex-shrink: 0; white-space: nowrap;
+}
+.ant-tag-success { background: var(--success-bg); color: var(--success); }
+.ant-tag-error { background: var(--danger-bg); color: var(--danger); }
+
+/* ===================== Alert ===================== */
+.ant-alert {
+  padding: 20rpx 24rpx; border-radius: var(--r-ctrl); font-size: 24rpx;
+  line-height: 1.6; margin-top: 16rpx; border-left: 5rpx solid transparent;
+}
+.ant-alert-info { background: var(--info-bg); color: var(--ink-2); border-left-color: var(--brand); }
+.ant-alert-success { background: var(--success-bg); color: var(--success); border-left-color: var(--success); }
+.ant-alert-warning { background: var(--warning-bg); color: var(--warning); border-left-color: var(--warning); }
+.ant-alert-error { background: var(--danger-bg); color: var(--danger); border-left-color: var(--danger); font-weight: 500; }
+
+/* ===================== Segmented ===================== */
+.ant-segmented {
+  display: flex; background: var(--brand-soft); border-radius: var(--r-ctrl); padding: 6rpx;
+  margin-bottom: 24rpx; gap: 6rpx;
+}
+.ant-segmented-item {
+  flex: 1; text-align: center; font-size: 26rpx; color: var(--sub);
+  padding: 18rpx 8rpx; border-radius: var(--r-ctrl);
+  transition: background-color .2s ease, color .2s ease, box-shadow .2s ease;
+  display: flex; align-items: center; justify-content: center;
+}
+.ant-segmented-item.active {
+  background: var(--surface); color: var(--brand); font-weight: 600;
+  box-shadow: 0 3rpx 10rpx -4rpx rgba(31, 58, 95, .22);
+}
+
+/* ===================== Divider ===================== */
+.ant-divider {
+  display: flex; align-items: center; text-align: center;
+  color: var(--sub); font-size: 23rpx; margin: 28rpx 0 8rpx;
+}
+.ant-divider::before, .ant-divider::after { content: ''; flex: 1; height: 1rpx; background: var(--line-strong); }
+.ant-divider::before { margin-right: 20rpx; }
+.ant-divider::after { margin-left: 20rpx; }
+
+/* ===================== 键值行 ===================== */
+.ant-kv { display: flex; align-items: flex-start; padding: 15rpx 0; border-bottom: 1rpx solid var(--line); font-size: 25rpx; }
+.ant-kv:last-child { border-bottom: none; }
+.ant-kv-k { width: 210rpx; flex-shrink: 0; color: var(--sub); }
+.ant-kv-v { flex: 1; color: var(--ink); word-break: break-all; text-align: right; font-family: var(--font-num); font-size: 24rpx; }
+.kv { display: flex; align-items: flex-start; padding: 14rpx 0; border-bottom: 1rpx solid var(--line); font-size: 24rpx; }
+.kv-k { width: 210rpx; flex-shrink: 0; color: var(--sub); }
+.kv-v { flex: 1; color: var(--ink); word-break: break-all; text-align: right; }
+.kv-wrap { white-space: normal; line-height: 1.5; }
+
+/* ===================== 进度条 ===================== */
+.task-progress-item { padding: 20rpx 0; border-bottom: 1rpx solid var(--line); }
+.task-progress-item:last-child { border-bottom: none; }
+.task-percent { font-family: var(--font-num); font-size: 25rpx; color: var(--ink-2); font-weight: 600; }
+.task-percent.done { color: var(--success); }
+.ant-progress-track { height: 10rpx; background: var(--brand-soft); border-radius: var(--r-pill); overflow: hidden; margin-top: 14rpx; }
+.ant-progress-fill { height: 100%; border-radius: var(--r-pill); background: var(--brand); transition: width .45s cubic-bezier(.22, .8, .3, 1); }
+.ant-progress-fill.done { background: var(--success); }
+
+/* ===================== 日历 ===================== */
+.calendar-grid { display: flex; flex-wrap: wrap; gap: 9rpx; margin-top: 24rpx; }
+.calendar-cell {
+  width: 13%; height: 70rpx;
+  box-sizing: border-box; background: var(--brand-soft);
+  border-radius: 10rpx; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; min-height: 70rpx;
+}
+.calendar-cell.signed { background: var(--success-bg); }
+.calendar-cell.today { box-shadow: 0 0 0 3rpx var(--brand) inset; }
+.calendar-day { font-family: var(--font-num); font-size: 22rpx; color: var(--ink-2); font-weight: 500; }
+.calendar-cell.signed .calendar-day { color: var(--success); }
+.calendar-mark { height: 24rpx; display: flex; align-items: center; justify-content: center; }
+/* 单色线性勾：CSS 绘制，无 emoji */
+.line-check {
+  width: 14rpx; height: 8rpx; margin-top: -4rpx;
+  border-left: 3rpx solid var(--success); border-bottom: 3rpx solid var(--success);
+  transform: rotate(-45deg);
+}
+
+/* ===================== 月度签到日历（融合漏签补签） ===================== */
+.cal-month-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-top: 22rpx; padding: 12rpx 0;
+  border-top: 1rpx solid var(--line); border-bottom: 1rpx solid var(--line);
+}
+.cal-month-center { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4rpx; }
+.cal-month-title { font-family: var(--font-num); font-size: 27rpx; font-weight: 600; color: var(--ink); }
+.cal-back {
+  font-size: 21rpx; line-height: 1.4; color: var(--brand);
+  padding: 4rpx 16rpx; border-radius: var(--r-pill); background: var(--brand-soft);
+}
+.cal-nav {
+  font-size: 23rpx; color: var(--brand); line-height: 1.4;
+  min-height: 72rpx; box-sizing: border-box;
+  display: flex; align-items: center; justify-content: center;
+  padding: 8rpx 22rpx; border-radius: var(--r-pill); background: var(--brand-soft);
+}
+.cal-nav.is-disabled { color: var(--faint); background: transparent; opacity: .55; }
+.cal-weekdays { display: flex; gap: 10rpx; margin-top: 20rpx; }
+.cal-weekday {
+  width: calc((100% - 60rpx) / 7); text-align: center;
+  font-size: 22rpx; color: var(--sub);
+}
+.cal-month-grid { display: flex; flex-wrap: wrap; gap: 10rpx; margin-top: 12rpx; }
+.cal-cell {
+  width: calc((100% - 60rpx) / 7); height: 88rpx;
+  box-sizing: border-box; border-radius: 14rpx;
+  background: var(--brand-soft); border: 1rpx solid transparent;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  position: relative; transition: transform .15s ease, opacity .15s ease;
+}
+.cal-cell.is-empty { background: transparent; }
+.cal-cell.is-signed { background: var(--success-bg); }
+.cal-cell.is-supplemented { background: var(--warning-bg); border-color: var(--warning-line); }
+.cal-cell.is-supplemented .cal-day { color: var(--warning); }
+.cal-cell.is-missed { background: var(--danger-bg); border-color: var(--danger-line); }
+.cal-cell.is-today { box-shadow: inset 0 0 0 3rpx var(--brand); }
+.cal-cell.is-future { background: var(--surface); border-color: var(--line); }
+.cal-cell.is-tappable:active { transform: scale(.94); opacity: .85; }
+.cal-day {
+  font-family: var(--font-num); font-size: 25rpx; font-weight: 600;
+  line-height: 1.1; color: var(--ink-2);
+}
+.cal-cell.is-signed .cal-day { color: var(--success); }
+.cal-cell.is-missed .cal-day { color: var(--danger); }
+.cal-cell.is-future .cal-day { color: var(--faint); font-weight: 500; }
+.cal-mark { height: 22rpx; display: flex; align-items: center; justify-content: center; margin-top: 2rpx; }
+.cal-supp-mark {
+  font-size: 18rpx; line-height: 1.2; color: var(--warning);
+  background: var(--surface); border: 1rpx solid var(--warning-line);
+  border-radius: 6rpx; padding: 1rpx 6rpx;
+}
+.cal-flag {
+  font-size: 19rpx; line-height: 1.3; margin-top: 4rpx;
+  padding: 0 8rpx; border-radius: var(--r-pill); border: 1rpx solid transparent;
+}
+.cal-flag.is-missed { color: var(--danger); background: var(--surface); border-color: var(--danger-line); }
+.cal-flag.is-today { color: var(--brand); background: var(--surface); border-color: var(--brand-line); }
+.cal-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 18rpx 22rpx; margin-top: 20rpx; }
+.cal-legend-item { display: flex; align-items: center; gap: 8rpx; font-size: 21rpx; color: var(--sub); }
+.cal-legend-dot {
+  width: 20rpx; height: 20rpx; border-radius: 6rpx;
+  background: var(--brand-soft); border: 1rpx solid var(--line-strong);
+}
+.cal-legend-dot.is-signed { background: var(--success-bg); border-color: var(--success-line); }
+.cal-legend-dot.is-supplemented { background: var(--warning-bg); border-color: var(--warning-line); }
+.cal-legend-dot.is-missed { background: var(--danger-bg); border-color: var(--danger-line); }
+.cal-legend-dot.is-today { background: var(--surface); border: 3rpx solid var(--brand); }
+.cal-state { padding: 46rpx 0; text-align: center; font-size: 24rpx; color: var(--sub); }
+.cal-state.cal-error { color: var(--danger); }
+
+/* ===================== 登录空态 / 线性图标（无 emoji） ===================== */
+.ant-empty-login { text-align: center; padding: 72rpx 32rpx; }
+.ant-empty-icon {
+  position: relative;
+  width: 96rpx; height: 96rpx; margin: 0 auto 28rpx;
+  border-radius: 50%; background: var(--brand-soft);
+  display: flex; align-items: center; justify-content: center;
+}
+/* 单色线性锁：CSS 绘制，不用 emoji */
+.ant-empty-icon::before {
+  content: ''; width: 30rpx; height: 24rpx; border: 3rpx solid var(--brand);
+  border-radius: 6rpx; position: relative; margin-top: 12rpx;
+}
+.ant-empty-icon::after {
+  content: ''; position: absolute; width: 18rpx; height: 18rpx;
+  border: 3rpx solid var(--brand); border-bottom: none;
+  border-radius: 12rpx 12rpx 0 0; margin-top: -30rpx;
+}
+
+/* ===================== 通用提示条 ===================== */
+.token-bar { margin-top: 18rpx; padding: 16rpx 22rpx; background: var(--brand-soft); border-radius: var(--r-ctrl); font-size: 23rpx; color: var(--ink-2); }
+.token-bar.warn { background: var(--warning-bg); color: var(--warning); }
+.token-check-time { display: flex; align-items: center; justify-content: space-between; margin-top: 26rpx; padding: 8rpx 0; }
+.token-check-time-label { font-size: 27rpx; color: var(--ink-2); font-weight: 500; }
+.token-check-time-value {
+  font-family: var(--font-num); font-size: 28rpx; color: var(--brand); font-weight: 600;
+  background: var(--brand-soft); border-radius: var(--r-ctrl);
+  padding: 12rpx 30rpx; min-width: 150rpx; text-align: center; letter-spacing: 1rpx;
+}
+.notice-bar { background: var(--warning-bg); color: var(--warning); border-radius: var(--r-ctrl); padding: 18rpx 24rpx; font-size: 24rpx; margin-bottom: 24rpx; line-height: 1.6; }
+.foot-note { text-align: center; color: var(--faint); font-size: 22rpx; margin-top: 56rpx; }
+.empty { text-align: center; color: var(--sub); font-size: 25rpx; padding: 48rpx 0; }
+
+/* ===================== 减弱动效：保留状态，去掉空间位移 ===================== */
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .splash,
+  .splash-core,
+  .dock-indicator,
+  .task-star,
+  .ant-progress-fill,
+  .btn,
+  button,
+  .ui-switch,
+  .ui-switch-knob {
+    animation: none !important;
+    transition: none !important;
+  }
+  .card { opacity: 1; transform: none; }
+  /* 减弱动效下不再播放开屏，直接展示页面内容 */
+  .splash { display: none; }
+}

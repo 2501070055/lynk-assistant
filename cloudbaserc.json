@@ -1,0 +1,10 @@
+{
+  "envId": "your-cloud-env-id",
+  "region": "ap-shanghai",
+  "functions": [
+    {
+      "name": "lynkApi",
+      "runtime": "Nodejs20.19"
+    }
+  ]
+}

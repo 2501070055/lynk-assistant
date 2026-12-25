@@ -1,0 +1,152 @@
+<!-- 开屏聚光过渡：每次进入小程序前台播放，不阻塞交互 -->
+<view class="splash" wx:if="{{splashShow}}" aria-hidden="true"><view class="splash-core"></view></view>
+
+<view class="page">
+  <view class="hero hero-panel">
+    <image class="hero-bg" src="/assets/bg-hero-line.png" mode="aspectFill" />
+    <view class="hero-content">
+      <view class="hero-eyebrow">DAILY · NOTICE</view>
+      <view class="hero-title">通知</view>
+      <view class="hero-sub">状态报告与到期提醒</view>
+      <view class="hero-meta">MAIL · SIGN · TOKEN</view>
+    </view>
+  </view>
+
+  <!-- 微信登录门禁：未登录不显示任何数据与操作 -->
+  <view wx:if="{{!logged}}" class="card offset-l ant-empty-login">
+    <view class="ant-empty-icon"></view>
+    <view class="card-title">请先完成微信登录</view>
+    <view class="card-sub" style="text-align:center">邮箱配置仅对你的微信身份可见，登录后即可设置</view>
+    <button class="btn btn-primary btn-block" style="margin-top:28rpx" bindtap="goMine">前往「我的」登录</button>
+  </view>
+
+  <block wx:if="{{logged}}">
+    <view class="card offset-r">
+      <view class="card-title">接收邮箱</view>
+      <view class="card-sub">任务报告与合集邮件将发送到此邮箱</view>
+      <input class="input" type="text" placeholder="例如 yourname@qq.com"
+             value="{{notifyEmail}}" data-field="notifyEmail" bindinput="onInput" />
+    </view>
+
+    <view class="card offset-l">
+      <view class="card-title">发件邮箱（SMTP）</view>
+      <view class="card-sub">邮件由此邮箱发出，授权码在邮箱设置里生成</view>
+      <input class="input" type="text" placeholder="发件邮箱 例如 xxx@qq.com"
+             value="{{mailUser}}" data-field="mailUser" bindinput="onInput" />
+      <input class="input" type="text" placeholder="邮箱授权码{{hasMailPass ? '（已保存，留空则不修改）' : ''}}"
+             value="{{mailPass}}" data-field="mailPass" bindinput="onInput" password="{{true}}" />
+      <view class="row-between">
+        <input class="input" style="flex:1" placeholder="SMTP 主机" value="{{smtpHost}}" data-field="smtpHost" bindinput="onInput" />
+        <input class="input" style="width:200rpx;margin-left:16rpx" placeholder="端口" value="{{smtpPort}}" data-field="smtpPort" bindinput="onInput" />
+      </view>
+      <view class="hint">QQ 邮箱默认 smtp.qq.com / 465；163 邮箱 smtp.163.com / 465。</view>
+    </view>
+
+    <view class="card">
+      <view class="btn-row">
+        <button class="btn btn-primary" bindtap="save" disabled="{{saving}}">{{saving ? '保存中' : '保存邮箱配置'}}</button>
+        <button class="btn btn-default" bindtap="testMail" disabled="{{!mailConfigured}}">发送测试邮件</button>
+      </view>
+      <view class="hint">已取消 TOKEN 到期前 3 天邮件提醒；改由本页「登录凭据自动保活」每日凌晨 01:00 检查，在到期前第 4 天自动续期 30 天。</view>
+    </view>
+
+    <!-- 定时任务合集监听：4 个定时任务不单独发邮件，统一汇总成一封 -->
+    <view class="card">
+      <view class="row-between ant-card-head">
+        <view class="ant-card-head-title">
+          <view class="card-title">定时任务合集监听</view>
+          <view class="card-sub">开启后，定时任务按控制台配置执行，最后一个任务完成后统一发一封汇总邮件；邮件包含哪些任务信息由下方开关决定</view>
+        </view>
+        <view class="ui-switch-hit" bindtap="toggleNotifyScheduleBatch" role="switch" aria-checked="{{notifyOnScheduleBatch}}"><view class="ui-switch {{notifyOnScheduleBatch ? 'on' : ''}}"><view class="ui-switch-knob"></view></view></view>
+      </view>
+      <view class="hint">默认关闭。开启后，定时任务按控制台配置执行，当天所有已开启任务跑完后统一发一封汇总邮件；关闭时不发任务邮件。</view>
+      <view wx:if="{{lastBatchMailAt}}" class="hint mono">最近汇总：{{lastBatchMailAt}}</view>
+
+      <!-- 四个邮件内容开关（默认折叠）：只决定汇总邮件是否包含该任务信息，不影响任务执行 -->
+      <view class="sub-fold-head" bindtap="toggleScheduleTasksFold" role="button" aria-expanded="{{scheduleTasksExpanded}}">
+        <view class="sub-fold-label">邮件包含的任务<text wx:if="{{batchMailIncludeCount}}" class="sub-fold-count">已选 {{batchMailIncludeCount}} 项</text></view>
+        <view class="fold-arrow {{scheduleTasksExpanded ? 'open' : ''}}"></view>
+      </view>
+      <view wx:if="{{scheduleTasksExpanded}}" class="fold-body">
+      <view class="hint">下面开关只决定汇总邮件里是否包含该任务信息，不影响任务是否执行；任务执行与时间由控制台「定时任务」决定（此处时间仅供参考、不可修改）。</view>
+      <view class="task-row">
+        <view class="task-row-head">
+          <view class="task-row-title">签到信息</view>
+          <view class="ui-switch-hit" bindtap="toggleBatchInclude" data-key="sign" role="switch" aria-checked="{{batchMailInclude.sign}}"><view class="ui-switch {{batchMailInclude.sign ? 'on' : ''}}"><view class="ui-switch-knob"></view></view></view>
+        </view>
+        <view class="token-check-time">
+          <text class="token-check-time-label">执行时间</text>
+          <view class="token-check-time-value">{{scheduleTime}}</view>
+        </view>
+      </view>
+      <view class="task-row">
+        <view class="task-row-head">
+          <view class="task-row-title">分享信息</view>
+          <view class="ui-switch-hit" bindtap="toggleBatchInclude" data-key="share" role="switch" aria-checked="{{batchMailInclude.share}}"><view class="ui-switch {{batchMailInclude.share ? 'on' : ''}}"><view class="ui-switch-knob"></view></view></view>
+        </view>
+        <view class="token-check-time">
+          <text class="token-check-time-label">执行时间</text>
+          <view class="token-check-time-value">{{shareScheduleTime}}</view>
+        </view>
+      </view>
+      <view class="task-row">
+        <view class="task-row-head">
+          <view class="task-row-title">打卡信息</view>
+          <view class="ui-switch-hit" bindtap="toggleBatchInclude" data-key="partner" role="switch" aria-checked="{{batchMailInclude.partner}}"><view class="ui-switch {{batchMailInclude.partner ? 'on' : ''}}"><view class="ui-switch-knob"></view></view></view>
+        </view>
+        <view class="token-check-time">
+          <text class="token-check-time-label">执行时间</text>
+          <view class="token-check-time-value">{{partnerScheduleTime}}</view>
+        </view>
+      </view>
+      <view class="task-row">
+        <view class="task-row-head">
+          <view class="task-row-title">评论信息</view>
+          <view class="ui-switch-hit" bindtap="toggleBatchInclude" data-key="comment" role="switch" aria-checked="{{batchMailInclude.comment}}"><view class="ui-switch {{batchMailInclude.comment ? 'on' : ''}}"><view class="ui-switch-knob"></view></view></view>
+        </view>
+        <view class="token-check-time">
+          <text class="token-check-time-label">执行时间</text>
+          <view class="token-check-time-value">{{commentScheduleTime}}</view>
+        </view>
+      </view>
+      <view class="task-row">
+        <view class="task-row-head">
+          <view class="task-row-title">补签信息</view>
+          <view class="ui-switch-hit" bindtap="toggleBatchInclude" data-key="supplement" role="switch" aria-checked="{{batchMailInclude.supplement}}"><view class="ui-switch {{batchMailInclude.supplement ? 'on' : ''}}"><view class="ui-switch-knob"></view></view></view>
+        </view>
+        <view class="token-check-time">
+          <text class="token-check-time-label">执行时间</text>
+          <view class="token-check-time-value">{{supplementScheduleTime}}</view>
+        </view>
+      </view>
+      <view class="task-row">
+        <view class="task-row-head">
+          <view class="task-row-title">领券信息</view>
+          <view class="ui-switch-hit" bindtap="toggleBatchInclude" data-key="coupon" role="switch" aria-checked="{{batchMailInclude.coupon}}"><view class="ui-switch {{batchMailInclude.coupon ? 'on' : ''}}"><view class="ui-switch-knob"></view></view></view>
+        </view>
+        <view class="token-check-time">
+          <text class="token-check-time-label">执行时间</text>
+          <view class="token-check-time-value">{{couponScheduleTime}}</view>
+        </view>
+      </view>
+      </view>
+    </view>
+
+    <!-- 登录凭据自动保活：唯一开关，固定凌晨 01:00，不依赖邮箱 -->
+    <view class="card">
+      <view class="row-between ant-card-head">
+        <view class="ant-card-head-title">
+          <view class="card-title">登录凭据自动保活</view>
+          <view class="card-sub">固定每日凌晨 01:00 检查；refreshToken 有效期间不做任何操作，到期前第 4 天自动续期 30 天并替换快过期凭据</view>
+        </view>
+        <view class="ui-switch-hit" bindtap="toggleKeepAlive" role="switch" aria-checked="{{keepAliveEnabled}}"><view class="ui-switch {{keepAliveEnabled ? 'on' : ''}} {{keepAliveSaving ? 'ui-switch-disabled' : ''}}"><view class="ui-switch-knob"></view></view></view>
+      </view>
+      <view class="token-check-time">
+        <text class="token-check-time-label">执行时间</text>
+        <view class="token-check-time-value">01:00（固定）</view>
+      </view>
+      <view class="hint">仅可选择开启或关闭；未进入到期前 4 天窗口时什么都不做，不发邮件提醒。</view>
+      <view wx:if="{{lastKeepAliveText}}" class="hint">最近保活：{{lastKeepAliveText}}</view>
+    </view>
+  </block>
+</view>

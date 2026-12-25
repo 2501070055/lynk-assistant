@@ -1,0 +1,9 @@
+{
+  "navigationBarTitleText": "控制台",
+  "enablePullDownRefresh": true,
+  "usingComponents": {
+    "sign-calendar": "/components/sign-calendar/index",
+    "schedule-panel": "/components/schedule-panel/index",
+    "task-row": "/components/task-row/index"
+  }
+}

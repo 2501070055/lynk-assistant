@@ -1,0 +1,3 @@
+/* 任务历史页局部样式 */
+.history-card .card-sub { margin-top: 8rpx; }
+.history-card history-panel:first-of-type .history-block { border-top: none; }

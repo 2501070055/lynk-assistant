@@ -1,0 +1,14 @@
+{
+  "name": "lynkApi",
+  "version": "1.0.0",
+  "description": "Ly-ZR助手云函数：HMAC 签名、token 刷新、查询/动作接口代理、邮件发送、定时执行",
+  "main": "index.js",
+  "dependencies": {
+    "wx-server-sdk": "~2.6.3",
+    "nodemailer": "^6.9.14",
+    "sax": "1.2.4"
+  },
+  "overrides": {
+    "sax": "1.2.4"
+  }
+}

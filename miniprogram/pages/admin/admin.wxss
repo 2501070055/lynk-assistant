@@ -1,0 +1,152 @@
+/* 授权管理页：管理员列表 / 授权记录 / 凭据统计 / 广告位配置 / 弹窗 */
+/* ===== 管理员授权管理卡片：标题行与下方分段按钮留出间距 ===== */
+.auth-admin-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 20rpx; margin-bottom: 20rpx;
+}
+.auth-admin-head .card-title { min-width: 0; }
+.auth-admin-head .ant-tag { flex-shrink: 0; }
+
+/* ===== 管理员：领克账号凭据统计 ===== */
+.cred-stat {
+  background: var(--brand-soft);
+  border: 1rpx solid var(--brand-line);
+  border-radius: var(--r-card);
+  padding: 20rpx 24rpx;
+  margin-bottom: 20rpx;
+}
+.cred-stat-title {
+  display: block; font-size: 24rpx; font-weight: 600;
+  color: var(--brand); margin-bottom: 16rpx;
+}
+.cred-stat-items { display: flex; width: 100%; box-sizing: border-box; }
+.cred-stat-item {
+  flex: 1 1 0; min-width: 0; display: flex;
+  flex-direction: column; align-items: center; justify-content: center;
+}
+.cred-stat-num {
+  font-family: var(--font-num); font-size: 40rpx; font-weight: 700;
+  line-height: 1.2; color: var(--ink);
+}
+.cred-stat-ok { color: var(--success); }
+.cred-stat-bad { color: var(--danger); }
+.cred-stat-label { font-size: 22rpx; color: var(--sub); margin-top: 4rpx; }
+.cred-stat-note { font-size: 21rpx; color: var(--faint); margin-top: 14rpx; text-align: center; }
+
+/* ===== 管理员：搜索 / 总数 / 分页 ===== */
+.auth-search { display: flex; align-items: center; gap: 16rpx; margin-bottom: 12rpx; }
+.auth-search .input { flex: 1; font-size: 25rpx; }
+.auth-count {
+  font-size: 23rpx; color: var(--brand); margin: 8rpx 0 4rpx;
+  padding: 12rpx 18rpx; background: var(--brand-soft); border-radius: 10rpx;
+}
+.auth-pager { display: flex; align-items: center; flex-wrap: wrap; gap: 16rpx; margin-top: 20rpx; width: 100%; box-sizing: border-box; }
+.auth-pager-info { flex: 1; min-width: 120rpx; text-align: center; font-family: var(--font-num); font-size: 24rpx; color: var(--sub); }
+
+/* ===== 管理员：用户列表（折叠） ===== */
+.auth-user { padding: 20rpx 0; border-bottom: 1rpx solid var(--line); }
+.auth-user-head { padding: 8rpx 0; }
+.auth-user-detail { margin-top: 12rpx; padding-top: 12rpx; border-top: 1rpx solid var(--line); }
+.auth-caret { font-size: 23rpx; color: var(--brand); flex-shrink: 0; }
+/* 授权用户：领克凭据状态标签 */
+.cred-tag { flex-shrink: 0; white-space: nowrap; }
+.cred-tag-ok { color: var(--success); background: var(--success-bg); border-color: var(--success-line); }
+.cred-tag-bad { color: var(--danger); background: var(--danger-bg); border-color: var(--danger-line); }
+.cred-tag-none { color: var(--faint); background: var(--brand-soft); border-color: var(--brand-line); }
+.auth-user:last-child { border-bottom: none; }
+.auth-user-title { font-size: 28rpx; font-weight: 600; color: var(--ink); font-family: var(--font-num); }
+.auth-user-meta { font-size: 23rpx; color: var(--sub); margin-top: 8rpx; }
+.auth-user-meta.warn { color: var(--warning); margin-top: 6rpx; }
+/* 管理员操作按钮组：与全局按钮行同一设计语言 —— 不换行、等分占满、文字不省略换行 */
+.auth-actions { display: flex; gap: 12rpx; margin-top: 18rpx; flex-wrap: nowrap; width: 100%; box-sizing: border-box; }
+
+/* 紧凑按钮 */
+button.btn.btn-xs,
+button.btn.btn-xs[size=mini] {
+  height: 60rpx; min-height: 60rpx; line-height: 1.4;
+  font-size: 23rpx; padding: 0 8rpx; flex: 1 1 0;
+  min-width: 0; max-width: none; box-sizing: border-box;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  border-radius: var(--r-ctrl);
+}
+button.btn.btn-xs.danger { color: var(--danger); border-color: var(--danger-line); }
+button.btn.btn-danger { color: var(--danger); border-color: var(--danger-line); background: var(--danger-bg); }
+
+/* ===== 管理员：授权记录 ===== */
+.auth-log-tabs { margin-top: 4rpx; }
+.auth-log { padding: 20rpx 0; border-bottom: 1rpx solid var(--line); }
+.auth-log:last-child { border-bottom: none; }
+.auth-log-mobile { font-size: 26rpx; font-weight: 600; color: var(--ink); font-family: var(--font-num); }
+.auth-log-time { font-size: 22rpx; color: var(--faint); font-family: var(--font-num); }
+.auth-log-note { font-size: 24rpx; color: var(--ink-2); margin-top: 8rpx; line-height: 1.5; }
+
+/* 备注：可点击复制（管理员查看用户申请备注） */
+.auth-note {
+  display: flex; align-items: center; gap: 12rpx;
+  margin-top: 10rpx; padding: 12rpx 16rpx;
+  background: var(--brand-soft); border-radius: var(--r-ctrl);
+}
+.auth-note-label { font-size: 21rpx; color: var(--brand); flex-shrink: 0; }
+.auth-note-text { font-size: 23rpx; color: var(--ink-2); line-height: 1.5; flex: 1; min-width: 0; word-break: break-all; }
+.auth-note-copy { font-size: 21rpx; color: var(--brand); flex-shrink: 0; }
+
+/* ===== 广告位配置 ===== */
+.auth-adcfg { margin-top: 28rpx; padding-top: 24rpx; border-top: 1rpx solid var(--line); }
+.auth-adcfg .input { font-size: 25rpx; }
+
+/* ===== 弹窗：液态玻璃，不用重阴影 ===== */
+.mask {
+  position: fixed; left: 0; top: 0; right: 0; bottom: 0;
+  background: rgba(15, 33, 56, .42); z-index: 1000;
+}
+.modal {
+  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: 600rpx; max-width: 88vw; z-index: 1001; box-sizing: border-box;
+  background: rgba(255, 255, 255, .96);
+  border-radius: var(--r-card); padding: 40rpx;
+  box-shadow: var(--glass-hair), 0 24rpx 64rpx -24rpx rgba(15, 33, 56, .34);
+}
+.modal-title { font-size: 32rpx; font-weight: 600; color: var(--ink); text-align: center; }
+.modal-sub { font-size: 25rpx; color: var(--sub); text-align: center; margin-top: 12rpx; line-height: 1.5; }
+.modal-note { font-size: 23rpx; color: var(--sub); line-height: 1.7; margin: 24rpx 0; }
+.modal > .btn { margin-top: 16rpx; }
+.modal .input { margin-top: 24rpx; }
+.request-note-input { width: 100%; height: 120rpx; box-sizing: border-box; font-size: 24rpx; }
+
+/* 天数选择网格 */
+.day-grid { display: flex; flex-wrap: wrap; gap: 14rpx; margin-top: 28rpx; }
+.day-chip {
+  width: calc(33.33% - 10rpx); box-sizing: border-box; text-align: center;
+  padding: 22rpx 0; border-radius: var(--r-ctrl); font-size: 26rpx;
+  background: var(--brand-soft); color: var(--ink-2); transition: all .2s;
+}
+.day-chip.active {
+  background: var(--brand); color: #fff; font-weight: 600;
+  box-shadow: 0 6rpx 16rpx -8rpx rgba(31, 58, 95, .5);
+}
+
+/* ===== 使用声明与隐私说明 ===== */
+.decl-head { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; }
+.decl-head-main { flex: 1; min-width: 0; }
+.decl-head-sub { font-size: 22rpx; color: var(--sub); margin-top: 8rpx; line-height: 1.5; }
+.decl-arrow {
+  width: 18rpx; height: 18rpx; flex-shrink: 0;
+  border-right: 3rpx solid var(--sub); border-bottom: 3rpx solid var(--sub);
+  transform: rotate(45deg); transition: transform .2s ease; margin-right: 6rpx;
+}
+.decl-arrow.open { transform: rotate(225deg); }
+.decl-body { margin-top: 20rpx; padding-top: 8rpx; border-top: 1rpx solid var(--line); }
+.decl-item { padding: 14rpx 0; }
+.decl-k { display: block; font-size: 25rpx; font-weight: 600; color: var(--ink); line-height: 1.5; }
+.decl-v { display: block; font-size: 23rpx; color: var(--ink-2); line-height: 1.75; margin-top: 6rpx; word-break: break-all; }
+.decl-consent {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 16rpx;
+  padding: 16rpx 18rpx; margin: 8rpx 0 12rpx; border-radius: 12rpx;
+  background: rgba(31, 58, 95, .04); border: 1rpx solid var(--line);
+}
+.decl-consent-text { flex: 1; min-width: 0; font-size: 22rpx; color: var(--sub); line-height: 1.6; word-break: break-all; }
+.decl-consent-link { flex-shrink: 0; font-size: 22rpx; white-space: nowrap; padding: 8rpx 0; }
+.decl-consent-actions { flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 4rpx; }
+
+
+.ant-link.is-disabled { color: var(--faint); opacity: .6; }

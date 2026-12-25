@@ -1,0 +1,30 @@
+/* 历史记录面板：样式来自原首页折叠历史块，组件化后在历史页复用 */
+:host { display: block; position: relative; z-index: 1; }
+
+.mono { font-family: var(--font-num); letter-spacing: .5rpx; }
+.history-block { padding: 10rpx 0 14rpx; border-top: 1rpx solid var(--line); }
+.history-head { display: flex; align-items: center; justify-content: space-between; min-height: 88rpx; padding: 14rpx 0; box-sizing: border-box; }
+.history-title { font-size: 25rpx; font-weight: 400; color: var(--ink-2); }
+.history-toggle { font-size: 22rpx; color: var(--brand); }
+.history-empty { font-size: 23rpx; color: var(--sub); padding: 12rpx 0 4rpx; }
+.history-list { margin-top: 6rpx; }
+.history-item { display: flex; flex-direction: column; padding: 13rpx 0; border-bottom: 1rpx solid var(--line); }
+.history-item:last-child { border-bottom: none; }
+.history-item-main { display: flex; align-items: center; justify-content: space-between; }
+.history-date { font-size: 24rpx; color: var(--ink-2); }
+.history-badge {
+  font-size: 21rpx; padding: 5rpx 18rpx; border-radius: var(--r-pill);
+  background: var(--brand-soft); color: var(--ink-2);
+}
+.history-badge.ok { background: var(--success-bg); color: var(--success); }
+.history-badge.muted { background: var(--brand-soft); color: var(--brand); }
+.history-sub {
+  font-size: 22rpx; color: var(--sub); margin-top: 7rpx; line-height: 1.5;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.history-content {
+  font-size: 23rpx; color: var(--ink-2); margin-top: 10rpx; line-height: 1.6;
+  padding: 10rpx 16rpx; background: var(--brand-soft);
+  border-left: 4rpx solid var(--brand-line); border-radius: 4rpx 12rpx 12rpx 4rpx;
+  word-break: break-all; white-space: pre-wrap;
+}

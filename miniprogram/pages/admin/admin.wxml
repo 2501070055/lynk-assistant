@@ -1,0 +1,167 @@
+<view class="page">
+  <view class="hero hero-panel">
+    <image class="hero-bg" src="/assets/bg-hero-line.png" mode="aspectFill" />
+    <view class="hero-content">
+      <view class="hero-eyebrow">ADMIN · AUTH</view>
+      <view class="hero-title">授权管理</view>
+      <view class="hero-sub">用户授权 · 授权记录 · 凭据统计</view>
+      <view class="hero-meta">仅管理员可见</view>
+    </view>
+  </view>
+
+  <view wx:if="{{!ready}}" class="card">
+    <view class="empty">正在校验管理员权限…</view>
+  </view>
+  <view wx:elif="{{denied}}" class="card offset-l">
+    <view class="card-title">仅管理员可访问</view>
+    <view class="card-sub">请使用管理员微信账号登录后再进入；普通用户可返回「我的」页使用任务授权。</view>
+  </view>
+  <block wx:else>
+    <!-- ============ 管理员：授权管理 ============ -->
+    <view class="card">
+      <view class="auth-admin-head">
+        <view class="card-title">授权管理（管理员）</view>
+        <view class="row" style="gap:16rpx">
+          <text class="ant-link {{adminLoading ? 'is-disabled' : ''}}" bindtap="refreshAdminData">{{adminLoading ? '刷新中' : '刷新'}}</text>
+          <text class="ant-tag ant-tag-success">无需授权</text>
+        </view>
+      </view>
+
+      <!-- 领克账号凭据统计（不含未配置人员） -->
+      <view class="cred-stat">
+        <text class="cred-stat-title">领克账号统计</text>
+        <view class="cred-stat-items">
+          <view class="cred-stat-item">
+            <text class="cred-stat-num cred-stat-ok">{{credStats.valid}}</text>
+            <text class="cred-stat-label">凭据有效</text>
+          </view>
+          <view class="cred-stat-item">
+            <text class="cred-stat-num cred-stat-bad">{{credStats.invalid}}</text>
+            <text class="cred-stat-label">凭据无效</text>
+          </view>
+          <view class="cred-stat-item">
+            <text class="cred-stat-num">{{credStats.total}}</text>
+            <text class="cred-stat-label">总数</text>
+          </view>
+        </view>
+        <view class="cred-stat-note">仅统计已配置领克账号的用户，不含未配置人员</view>
+      </view>
+
+      <view class="ant-segmented">
+        <view class="ant-segmented-item {{adminTab === 'users' ? 'active' : ''}}" data-tab="users" bindtap="switchAdminTab">授权用户</view>
+        <view class="ant-segmented-item {{adminTab === 'logs' ? 'active' : ''}}" data-tab="logs" bindtap="switchAdminTab">授权记录</view>
+      </view>
+
+      <!-- 搜索：手机号后四位，同时过滤授权用户与授权记录 -->
+      <view class="auth-search">
+        <input class="input" value="{{authSearch}}" bindinput="onAuthSearchInput" placeholder="输入手机号后四位，定位用户与记录" />
+        <text wx:if="{{authSearch}}" class="ant-link" bindtap="clearAuthSearch">清除</text>
+      </view>
+
+      <!-- 用户列表（折叠 + 每页 10 条） -->
+      <view wx:if="{{adminTab === 'users'}}">
+        <view class="auth-count">共 {{authTotal}} 位用户 · 第 {{authPage}}/{{authPages}} 页</view>
+        <view class="empty" wx:if="{{adminLoading}}">加载中…</view>
+        <view class="empty" wx:elif="{{authTotal === 0}}">{{authSearch ? '没有匹配的用户' : '暂无用户申请或授权记录'}}</view>
+        <view class="auth-user" wx:for="{{pageUsers}}" wx:key="uid">
+          <view class="auth-user-head" data-uid="{{item.uid}}" bindtap="toggleUserExpand">
+            <view class="row-between">
+              <view class="auth-user-title">{{item.mobile || '未配置账号'}}</view>
+              <view class="row" style="gap:10rpx">
+                <text class="ant-tag cred-tag {{item.credStatus === 'valid' ? 'cred-tag-ok' : (item.credStatus === 'invalid' ? 'cred-tag-bad' : 'cred-tag-none')}}">{{item.credStatus === 'valid' ? '凭据有效' : (item.credStatus === 'invalid' ? '凭据无效' : '未配置')}}</text>
+                <text class="ant-tag {{item.active ? (item.onFreeTrial ? '' : 'ant-tag-success') : 'ant-tag-error'}}">{{item.statusText}}</text>
+                <text class="auth-caret">{{item.expanded ? '收起' : '展开'}}</text>
+              </view>
+            </view>
+            <view class="auth-user-meta">剩余 {{item.active ? item.remainingDays : 0}} 天 · 授权 {{item.grantedDays}} 天 · 广告 {{item.adDays}} 天</view>
+            <view class="auth-user-meta warn" wx:if="{{item.requestText}}">{{item.requestText}}</view>
+            <view class="auth-note" wx:if="{{item.requestNote}}" data-note="{{item.requestNote}}" bindtap="copyNote">
+              <text class="auth-note-label">备注</text>
+              <text class="auth-note-text">{{item.requestNote}}</text>
+              <text class="auth-note-copy">复制</text>
+            </view>
+          </view>
+          <view class="auth-user-detail" wx:if="{{item.expanded}}">
+            <view class="auth-actions">
+              <button class="btn btn-default btn-xs" wx:if="{{item.requestDays > 0}}" data-kind="approve" data-target="{{item.uid}}" bindtap="doGrant">批准</button>
+              <button class="btn btn-default btn-xs" data-kind="set" data-target="{{item.uid}}" data-label="{{item.mobile}}" bindtap="openDayModal">改天数</button>
+              <button class="btn btn-default btn-xs" data-kind="reauthorize" data-target="{{item.uid}}" data-label="{{item.mobile}}" bindtap="openDayModal">重新授权</button>
+              <button class="btn btn-default btn-xs danger" data-kind="cancel" data-target="{{item.uid}}" bindtap="doGrant">取消</button>
+              <button class="btn btn-default btn-xs danger" data-target="{{item.uid}}" data-label="{{item.mobile || '未配置账号'}}" bindtap="openDeleteModal">注销</button>
+            </view>
+          </view>
+        </view>
+        <view class="auth-pager" wx:if="{{authPages > 1}}">
+          <button class="btn btn-default btn-xs" bindtap="prevAuthPage" disabled="{{authPage <= 1}}">上一页</button>
+          <text class="auth-pager-info">{{authPage}} / {{authPages}}</text>
+          <button class="btn btn-default btn-xs" bindtap="nextAuthPage" disabled="{{authPage >= authPages}}">下一页</button>
+        </view>
+      </view>
+
+      <!-- 授权记录：按「用户申请授权 / 系统分配授权」分类，均支持后四位搜索 + 每页 10 条分页 -->
+      <view wx:else>
+        <view class="ant-segmented auth-log-tabs">
+          <view class="ant-segmented-item {{logCategory === 'request' ? 'active' : ''}}" data-cat="request" bindtap="switchLogCategory">用户申请授权</view>
+          <view class="ant-segmented-item {{logCategory === 'system' ? 'active' : ''}}" data-cat="system" bindtap="switchLogCategory">系统分配授权</view>
+        </view>
+        <view class="auth-count">共 {{logTotal}} 条记录 · 第 {{logPage}}/{{logPages}} 页</view>
+        <view class="empty" wx:if="{{logTotal === 0}}">{{authSearch ? '没有匹配的记录' : '暂无此类授权记录'}}</view>
+        <view class="auth-log" wx:for="{{pageLogs}}" wx:key="_id">
+          <view class="row-between">
+            <text class="auth-log-mobile">{{item.mobile || '系统'}}</text>
+            <text class="auth-log-time">{{item.timeText}}</text>
+          </view>
+          <view class="auth-log-note" wx:if="{{item.category === 'request'}}">申请授权 {{item.days}} 天</view>
+          <view class="auth-log-note" wx:else>{{item.note}}</view>
+          <view class="auth-note" wx:if="{{item.category === 'request' && item.copyNote}}" data-note="{{item.copyNote}}" bindtap="copyNote">
+            <text class="auth-note-label">用户备注</text>
+            <text class="auth-note-text">{{item.copyNote}}</text>
+            <text class="auth-note-copy">复制</text>
+          </view>
+        </view>
+        <view class="auth-pager" wx:if="{{logPages > 1}}">
+          <button class="btn btn-default btn-xs" bindtap="prevLogPage" disabled="{{logPage <= 1}}">上一页</button>
+          <text class="auth-pager-info">{{logPage}} / {{logPages}}</text>
+          <button class="btn btn-default btn-xs" bindtap="nextLogPage" disabled="{{logPage >= logPages}}">下一页</button>
+        </view>
+      </view>
+
+      <!-- 广告位配置 -->
+      <view class="auth-adcfg">
+        <view class="label">激励视频广告位 ID</view>
+        <input class="input" value="{{adUnitInput}}" bindinput="onAdUnitInput" placeholder="在公众平台「流量主-广告位」创建后填写 adunit-xxx" />
+        <view class="btn-row">
+          <button class="btn btn-default btn-block" bindtap="saveAdUnit" loading="{{savingAdUnit}}">保存广告位 ID</button>
+        </view>
+        <view class="hint">用户完整观看广告后授权 +3 天，每天最多 5 次（超出不再增加），可累加。未配置时用户只能走「申请授权」。</view>
+      </view>
+    </view>
+  </block>
+</view>
+
+<!-- ===== 管理员改天数弹窗 ===== -->
+<view class="mask" wx:if="{{showDayModal}}" bindtap="closeDayModal"></view>
+<view class="modal" wx:if="{{showDayModal}}">
+  <view class="modal-title">{{dayKind === 'reauthorize' ? '重新授权' : '修改授权天数'}}</view>
+  <view class="modal-sub">{{dayTargetLabel}} · 输入天数（从当前时间重新计算）</view>
+  <input class="input" type="number" value="{{dayInput}}" bindinput="onDayInput" placeholder="输入授权天数" />
+  <view class="modal-note">仅修改管理员授权天数，用户免费 7 天与看广告获得的天数均不可修改，会一直保留并叠加。</view>
+  <view class="btn-row">
+    <button class="btn btn-primary" bindtap="submitDay" loading="{{daySaving}}">确认</button>
+    <button class="btn btn-default" bindtap="closeDayModal">取消</button>
+  </view>
+</view>
+
+
+<!-- ===== 按用户注销确认弹窗 ===== -->
+<view class="mask" wx:if="{{showDeleteModal}}" bindtap="closeDeleteModal"></view>
+<view class="modal" wx:if="{{showDeleteModal}}">
+  <view class="modal-title">注销用户</view>
+  <view class="modal-sub">{{deleteTargetLabel || '目标用户'}} · 立即删除，不保留 7 天</view>
+  <view class="modal-note">将立即删除该用户的领克登录凭据、账号状态与签到/补签/领券历史、邮箱与通知配置、定时任务设置、云端同意记录，并清除授权申请备注、授权日志与脱敏手机号；仅保留不含手机号、申请备注与日志的授权状态记录（OpenID、授权到期时间，以及免费试用与激励广告累计天数等状态字段），用于防止重复领取免费试用；公告不受影响。注销同时视为撤回该用户的个人信息处理同意，操作不可恢复。请在下方输入「确认立即删除」。</view>
+  <input class="input" value="{{deleteConfirmInput}}" bindinput="onDeleteConfirmInput" placeholder="请输入：确认立即删除" />
+  <view class="btn-row">
+    <button class="btn btn-primary" bindtap="submitDelete" loading="{{deleting}}" disabled="{{deleteConfirmInput !== '确认立即删除'}}">确认注销</button>
+    <button class="btn btn-default" bindtap="closeDeleteModal">取消</button>
+  </view>
+</view>

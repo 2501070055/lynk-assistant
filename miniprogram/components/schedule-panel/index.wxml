@@ -1,0 +1,14 @@
+<view wx:for="{{items}}" wx:key="kind" class="task-row">
+  <view class="task-row-info">
+    <view class="task-row-title">{{item.label}}</view>
+    <view wx:if="{{item.desc}}" class="task-row-desc">{{item.desc}}</view>
+    <view class="token-check-time">
+      <picker mode="time" value="{{item.time}}" data-kind="{{item.kind}}" start="00:00" end="23:59" bindchange="onTimeChange">
+        <view class="token-check-time-value">{{item.time}}</view>
+      </picker>
+    </view>
+  </view>
+  <view class="ui-switch-hit" bindtap="onToggle" data-kind="{{item.kind}}" role="switch" aria-checked="{{item.enabled}}" aria-label="{{item.label}}">
+    <view class="ui-switch {{item.enabled ? 'on' : ''}}"><view class="ui-switch-knob"></view></view>
+  </view>
+</view>

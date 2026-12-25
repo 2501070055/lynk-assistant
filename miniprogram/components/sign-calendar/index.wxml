@@ -1,0 +1,49 @@
+<!-- 月度签到日历（融合漏签补签）：点击漏签日期由页面做二次确认 -->
+<view class="card offset-r">
+  <view class="row-between">
+    <view>
+      <view class="card-title">签到日历</view>
+      <view class="card-sub">月度签到日历 · 融合漏签补签，点击漏签日期可补签</view>
+    </view>
+    <text class="ant-tag {{missedCount > 0 ? 'ant-tag-error' : 'ant-tag-success'}}">已签 {{signedCount}} · 漏签 {{missedCount}}</text>
+  </view>
+  <view class="cal-month-bar">
+    <view class="cal-nav {{canPrev ? '' : 'is-disabled'}}" bindtap="onPrev" role="button" aria-label="上一个月">‹ 上月</view>
+    <view class="cal-month-center">
+      <view class="cal-month-title">{{title || '本月'}}</view>
+      <view wx:if="{{!isCurrent}}" class="cal-back" bindtap="onBack" role="button">回本月</view>
+    </view>
+    <view class="cal-nav {{canNext ? '' : 'is-disabled'}}" bindtap="onNext" role="button" aria-label="下一个月">下月 ›</view>
+  </view>
+  <view class="cal-weekdays">
+    <view wx:for="{{weekdays}}" wx:key="*this" class="cal-weekday">{{item}}</view>
+  </view>
+  <view wx:if="{{loading}}" class="cal-state">正在加载月度签到日历…</view>
+  <view wx:elif="{{error}}" class="cal-state cal-error" bindtap="onReload">{{error}}，点击重试</view>
+  <block wx:else>
+    <view class="cal-month-grid">
+      <view wx:for="{{cells}}" wx:key="key"
+        class="cal-cell {{item.empty ? 'is-empty' : ''}} {{item.signed ? 'is-signed' : ''}} {{item.supplemented ? 'is-supplemented' : ''}} {{item.missed ? 'is-missed' : ''}} {{item.today ? 'is-today' : ''}} {{item.future ? 'is-future' : ''}} {{item.missed ? 'is-tappable' : ''}}"
+        data-date="{{item.date}}" data-signed="{{item.signed}}" data-missed="{{item.missed}}"
+        data-today="{{item.today}}" data-future="{{item.future}}" data-supplemented="{{item.supplemented}}"
+        bindtap="onDayTap">
+        <block wx:if="{{!item.empty}}">
+          <text class="cal-day">{{item.day}}</text>
+          <view wx:if="{{item.signed}}" class="cal-mark">
+            <view wx:if="{{item.supplemented}}" class="cal-supp-mark">补</view>
+            <view wx:else class="line-check"></view>
+          </view>
+          <text wx:elif="{{item.missed}}" class="cal-flag is-missed">补</text>
+          <text wx:elif="{{item.today}}" class="cal-flag is-today">今</text>
+        </block>
+      </view>
+    </view>
+    <view class="cal-legend">
+      <view class="cal-legend-item"><view class="cal-legend-dot is-signed"></view><text>已签到</text></view>
+      <view class="cal-legend-item"><view class="cal-legend-dot is-supplemented"></view><text>已补签</text></view>
+      <view class="cal-legend-item"><view class="cal-legend-dot is-missed"></view><text>漏签可补</text></view>
+      <view class="cal-legend-item"><view class="cal-legend-dot is-today"></view><text>今日</text></view>
+    </view>
+    <view class="hint">点击漏签日期可消耗 1 张补签卡补签（需二次确认）；每日任务中的「一键补签」会自动补签最近漏签的一天。</view>
+  </block>
+</view>

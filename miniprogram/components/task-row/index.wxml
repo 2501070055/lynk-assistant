@@ -1,0 +1,10 @@
+<view class="task-row {{item.last ? 'task-row-last' : ''}}">
+  <view class="task-row-info">
+    <view class="task-row-title task-title-strong">{{item.title}}</view>
+    <view wx:if="{{item.demoNote}}" class="task-row-demo-note"><text class="demo-badge">学习演示</text> {{item.demoNote}}</view>
+    <view class="task-row-desc">{{item.desc}}</view>
+    <view wx:if="{{item.desc2}}" class="task-row-desc">{{item.desc2}}</view>
+    <view wx:if="{{item.doneText}}" class="task-done-line"><text class="task-star">✦</text><text class="task-stamp">{{item.doneText}}</text></view>
+  </view>
+  <button class="btn {{item.buttonClass}} task-row-btn" bindtap="onTap" disabled="{{item.disabled}}">{{item.buttonText}}</button>
+</view>

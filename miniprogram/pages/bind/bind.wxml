@@ -1,0 +1,63 @@
+<view class="page">
+  <view class="hero hero-panel">
+    <image class="hero-bg" src="/assets/bg-hero-line.png" mode="aspectFill" />
+    <view class="hero-content">
+      <view class="hero-eyebrow">DEVICE · SYNC</view>
+      <view class="hero-title">电脑同步绑定</view>
+      <view class="hero-sub">按微信身份接收领克凭据</view>
+      <view class="hero-meta">OPENID BINDING · ONE-TIME CODE</view>
+    </view>
+  </view>
+
+  <view wx:if="{{!logged}}" class="card offset-l ant-empty-login">
+    <view class="ant-empty-icon"></view>
+    <view class="card-title">请先完成微信登录</view>
+    <view class="card-sub" style="text-align:center">绑定码只关联当前微信身份，登录后即可使用</view>
+    <button class="btn btn-primary btn-block" style="margin-top:28rpx" bindtap="goMine">前往「我的」登录</button>
+  </view>
+
+  <block wx:if="{{logged}}">
+    <view class="card offset-r">
+      <view class="row-between">
+        <view class="card-title">当前绑定状态</view>
+        <text class="ant-tag {{bindStatus.bound ? 'ant-tag-success' : 'ant-tag-default'}}">{{bindStatus.bound ? '已绑定' : '未绑定'}}</text>
+      </view>
+      <block wx:if="{{bindStatus.bound}}">
+        <view class="ant-kv"><text class="ant-kv-k">设备尾号</text><text class="ant-kv-v">{{bindStatus.deviceId || '-'}}</text></view>
+        <view class="ant-kv"><text class="ant-kv-k">领克账号指纹</text><text class="ant-kv-v">{{bindStatus.accountHash || '-'}}</text></view>
+        <view class="ant-kv"><text class="ant-kv-k">绑定时间</text><text class="ant-kv-v">{{bindStatus.boundAtText || '-'}}</text></view>
+        <button class="btn btn-default btn-block" style="margin-top:20rpx" bindtap="unbind" loading="{{unbinding}}">解除设备绑定</button>
+      </block>
+      <view wx:else class="card-sub" style="margin-top:12rpx">尚未绑定电脑设备，可在下方输入电脑软件显示的绑定码。</view>
+    </view>
+
+    <view class="card">
+      <view class="card-title">输入绑定码</view>
+      <view class="card-sub">在电脑软件生成 8 位绑定码后，在此输入并同意隐私说明</view>
+      <input class="input bind-code-input" maxlength="8" placeholder="8 位绑定码（不区分大小写）"
+             value="{{code}}" bindinput="onCode" disabled="{{submitting}}" />
+      <view class="bind-switch" bindtap="toggleReplace">
+        <view class="bind-check {{replaceExisting ? 'checked' : ''}}">{{replaceExisting ? '✓' : ''}}</view>
+        <text class="bind-switch-text">允许替换当前微信账号已绑定的其他领克账号</text>
+      </view>
+      <button class="btn btn-primary btn-block" style="margin-top:24rpx" bindtap="submit" loading="{{submitting}}" disabled="{{submitting || code.length < 8}}">确认绑定</button>
+      <view class="ant-alert ant-alert-info bind-tip">
+        电脑端的隐私同意仅作审计记录，不能替代小程序内同意；确认绑定码前会再次征得你的单独同意。同一领克账号只能绑定一个微信账号，且以领克账号 ID 的哈希做唯一约束。
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="card-title">同步流程</view>
+      <view class="ant-kv"><text class="ant-kv-k">第 1 步</text><text class="ant-kv-v">电脑软件本地解析 HAR，生成一次性绑定码</text></view>
+      <view class="ant-kv"><text class="ant-kv-k">第 2 步</text><text class="ant-kv-v">在本页输入绑定码并同意隐私说明</text></view>
+      <view class="ant-kv"><text class="ant-kv-k">第 3 步</text><text class="ant-kv-v">电脑软件上传脱敏凭据，云端探测后绑定到当前微信身份</text></view>
+      <view class="ant-kv"><text class="ant-kv-k">第 4 步</text><text class="ant-kv-v">后续定时任务按当前微信身份自动执行</text></view>
+      <view class="btn-row" style="margin-top:20rpx">
+        <button class="btn btn-default" bindtap="goConfig">去账号页</button>
+        <button class="btn btn-default" bindtap="goMine">去我的</button>
+      </view>
+    </view>
+  </block>
+
+  <view class="foot-note">绑定码 15 分钟有效且仅可使用一次 · 凭据按微信身份隔离存储</view>
+</view>

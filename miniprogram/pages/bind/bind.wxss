@@ -1,0 +1,43 @@
+/* pages/bind/bind.wxss — 电脑设备同步绑定页 */
+.bind-code-input {
+  letter-spacing: 6rpx;
+  font-size: 40rpx;
+  font-weight: 600;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.bind-tip {
+  margin-top: 20rpx;
+}
+
+.bind-switch {
+  display: flex;
+  align-items: center;
+  margin-top: 20rpx;
+  padding: 12rpx 0;
+}
+
+.bind-check {
+  width: 36rpx;
+  height: 36rpx;
+  border-radius: 8rpx;
+  border: 2rpx solid #c5cdd8;
+  color: #ffffff;
+  font-size: 24rpx;
+  line-height: 32rpx;
+  text-align: center;
+  margin-right: 14rpx;
+  flex-shrink: 0;
+}
+
+.bind-check.checked {
+  background: #1f3a5f;
+  border-color: #1f3a5f;
+}
+
+.bind-switch-text {
+  font-size: 24rpx;
+  color: #5f6b7d;
+  line-height: 1.5;
+}

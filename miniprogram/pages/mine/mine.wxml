@@ -1,0 +1,139 @@
+<!-- 开屏聚光过渡：每次进入小程序前台播放，不阻塞交互 -->
+<view class="splash" wx:if="{{splashShow}}" aria-hidden="true"><view class="splash-core"></view></view>
+
+<view class="page">
+  <view class="hero hero-panel">
+    <image class="hero-bg" src="/assets/bg-hero-line.png" mode="aspectFill" />
+    <view class="hero-content">
+      <view class="hero-eyebrow">DAILY · ACCOUNT</view>
+      <view class="hero-title">我的</view>
+      <view class="hero-sub">{{logged ? '已登录' : '未登录'}}</view>
+      <view class="hero-meta">{{logged ? openidMask : 'SIGN IN TO CONTINUE'}}</view>
+    </view>
+  </view>
+
+  <view class="card offset-r">
+    <view class="row-between">
+      <view>
+        <view class="card-title">微信登录</view>
+        <view class="card-sub">{{logged ? '身份：' + openidMask : '登录后才能配置数据、查看状态与存储'}}</view>
+      </view>
+      <text class="ant-tag {{logged ? 'ant-tag-success' : ''}}">{{logged ? '已登录' : '未登录'}}</text>
+    </view>
+
+    <view class="btn-row">
+      <button wx:if="{{!logged}}" class="btn btn-primary btn-block" bindtap="login" disabled="{{logging}}">{{logging ? '登录中…' : '微信登录'}}</button>
+      <button wx:else class="btn btn-default btn-block" bindtap="logout">退出登录</button>
+    </view>
+  </view>
+
+  <!-- ============ 普通用户：任务授权 ============ -->
+  <view class="card offset-l" wx:if="{{logged && !isAdmin}}">
+    <view class="row-between">
+      <view class="card-title">任务授权</view>
+      <text class="ant-tag {{auth && auth.active ? (auth.onFreeTrial ? '' : 'ant-tag-success') : 'ant-tag-error'}}">{{authLoading ? '读取中' : authStatusText}}</text>
+    </view>
+
+    <view class="auth-remain">
+      <text class="auth-remain-num">{{authLoading ? '--' : (auth && auth.active ? auth.remainingDays : 0)}}</text>
+      <text class="auth-remain-unit">天</text>
+      <text class="auth-remain-label">剩余可用</text>
+    </view>
+    <view class="auth-expire" wx:if="{{auth && auth.expireAt}}">有效期至 {{auth.expireAtText}}</view>
+    <view class="auth-expire" wx:if="{{auth && !isAdmin}}">免费 {{auth.freeDays}} 天 + 管理员授权 {{auth.grantedDays}} 天 + 看广告 {{auth.adDays}} 天（免费与广告天数永久保留）</view>
+    <view class="hint">{{authHint}}</view>
+
+    <!-- 广告次数提醒：每天最多 5 次，每次 +3 天 -->
+    <view class="ant-alert ant-alert-warning" wx:if="{{auth && !isAdmin}}">
+      看广告每次 +{{auth.adRewardDays || 3}} 天授权，每天最多 {{auth.adDailyLimit || 5}} 次；今日已看 {{auth.adUsedToday || 0}} 次，还可看 {{auth.adRemainToday || 0}} 次{{auth.adRemainToday === 0 ? '（今日已达上限，明天再来）' : ''}}。需完整观看 15 秒。
+    </view>
+
+    <view class="auth-pending" wx:if="{{auth && auth.requestDays > 0}}">已申请 {{auth.requestDays}} 天授权，等待管理员确认</view>
+
+    <view class="btn-row">
+      <button class="btn btn-primary" bindtap="openRequest">申请授权</button>
+      <button class="btn btn-default" bindtap="watchAd" disabled="{{auth && auth.adRemainToday === 0}}">看广告 +{{auth.adRewardDays || 3}}天</button>
+    </view>
+    <view class="hint">授权范围：每日任务（签到 / 分享 / 打卡 / 评论 / 一键补签 / 领券中心）与定时任务（含定时签到、分享、打卡、评论、补签、领券）。没有授权时以上任务均不可使用。</view>
+  </view>
+
+  <!-- 管理员入口：授权管理独立成页，普通用户不加载管理数据 -->
+  <view class="card offset-l" wx:if="{{logged && isAdmin}}">
+    <view class="row-between">
+      <view>
+        <view class="card-title">授权管理（管理员）</view>
+        <view class="card-sub">用户授权、授权记录、凭据统计与广告位配置</view>
+      </view>
+      <text class="ant-tag ant-tag-success">无需授权</text>
+    </view>
+    <view class="btn-row">
+      <button class="btn btn-default btn-block" bindtap="goAdmin">进入授权管理</button>
+    </view>
+  </view>
+
+  <!-- ============ 自助注销（所有登录用户） ============ -->
+  <view class="card" wx:if="{{logged}}">
+    <view class="row-between ant-card-head">
+      <view class="ant-card-head-title">
+        <view class="card-title">自助注销</view>
+        <view class="card-sub">立即删除领克凭据、状态与任务历史、邮箱配置及定时任务设置</view>
+      </view>
+      <text class="ant-tag ant-tag-error">不可恢复</text>
+    </view>
+    <view class="btn-row">
+      <button class="btn btn-default btn-danger" bindtap="openDeleteModal">自助注销账号</button>
+    </view>
+  </view>
+
+  <view class="card">
+    <view class="card-title">关于</view>
+    <view class="ant-kv"><text class="ant-kv-k">应用</text><text class="ant-kv-v">Ly-ZR助手</text></view>
+    <view class="ant-kv"><text class="ant-kv-k">版本</text><text class="ant-kv-v">v{{version}}</text></view>
+    <view class="ant-kv"><text class="ant-kv-k">数据存储</text><text class="ant-kv-v">微信云开发（按微信身份隔离）</text></view>
+  </view>
+
+
+  <!-- 使用声明与隐私说明入口：全文与同意/撤回操作在独立合规页 -->
+  <view class="card decl-card">
+    <view class="decl-head" bindtap="goDeclaration" role="button">
+      <view class="decl-head-main">
+        <view class="card-title">使用声明与隐私说明</view>
+        <view class="decl-head-sub">{{consentGiven ? '已同意 · 点击查看完整条款与撤回入口' : '尚未记录同意 · 点击查看完整条款与撤回入口'}}</view>
+      </view>
+      <text class="decl-entry-arrow">›</text>
+    </view>
+  </view>
+
+  <view class="foot-note">登录凭据按微信身份隔离存储 · 运营者仅见脱敏信息</view>
+</view>
+
+<!-- ===== 申请授权弹窗 ===== -->
+<view class="mask" wx:if="{{showRequest}}" bindtap="closeRequest"></view>
+<view class="modal" wx:if="{{showRequest}}">
+  <view class="modal-title">申请授权</view>
+  <view class="modal-sub">选择授权时长（按月计算，30天/月）</view>
+  <view class="day-grid">
+    <view wx:for="{{[1,2,3,6,12]}}" wx:key="*this" class="day-chip {{requestDays === item * 30 ? 'active' : ''}}" data-days="{{item * 30}}" bindtap="pickDays">{{item}}个月</view>
+  </view>
+  <textarea class="input request-note-input" placeholder="备注（选填，如微信号/用途，最多 200 字）"
+            value="{{requestNote}}" bindinput="onRequestNote" maxlength="200"
+            show-confirm-bar="{{false}}" cursor-spacing="20" />
+  <view class="modal-note">提交后由管理员确认，确认后立即生效。也可关闭弹窗选择「看广告 +3天」。</view>
+  <view class="btn-row">
+    <button class="btn btn-primary" bindtap="submitRequest" loading="{{submitting}}">提交申请</button>
+    <button class="btn btn-default" bindtap="closeRequest">取消</button>
+  </view>
+</view>
+
+<!-- ===== 自助注销确认弹窗 ===== -->
+<view class="mask" wx:if="{{showDeleteModal}}" bindtap="closeDeleteModal"></view>
+<view class="modal" wx:if="{{showDeleteModal}}">
+  <view class="modal-title">自助注销</view>
+  <view class="modal-sub">当前账号 · 立即删除，不保留 7 天</view>
+  <view class="modal-note">将立即删除领克登录凭据、账号状态与签到/补签/领券历史、邮箱与通知配置、定时任务设置、云端同意记录，并清除授权申请备注、授权日志与脱敏手机号，同时删除电脑设备绑定关系与绑定码；仅保留不含手机号、申请备注与日志的授权状态记录（OpenID、授权到期时间，以及免费试用与激励广告累计天数等状态字段），用于防止重复领取免费试用；公告不受影响。注销同时视为撤回个人信息处理同意，操作不可恢复。请在下方输入「确认立即删除」。</view>
+  <input class="input" value="{{deleteConfirmInput}}" bindinput="onDeleteConfirmInput" placeholder="请输入：确认立即删除" />
+  <view class="btn-row">
+    <button class="btn btn-primary" bindtap="submitDelete" loading="{{deleting}}" disabled="{{deleteConfirmInput !== '确认立即删除'}}">确认注销</button>
+    <button class="btn btn-default" bindtap="closeDeleteModal">取消</button>
+  </view>
+</view>

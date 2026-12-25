@@ -1,0 +1,19 @@
+{
+  "triggers": [
+    {
+      "name": "dailyTaskTimer",
+      "type": "timer",
+      "config": "0 */10 * * * * *"
+    },
+    {
+      "name": "tokenCheckTimer",
+      "type": "timer",
+      "config": "0 */10 * * * * *"
+    },
+    {
+      "name": "cleanupTimer",
+      "type": "timer",
+      "config": "0 0 3 * * * *"
+    }
+  ]
+}

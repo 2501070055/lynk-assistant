@@ -1,0 +1,2 @@
+/* 签到日历组件复用全局 app.wxss 的 .card / .cal-* 设计令牌 */
+:host { display: block; position: relative; z-index: 1; }

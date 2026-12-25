@@ -1,0 +1,39 @@
+/* 配置页局部样式 —— 在全局设计系统之上做表单层级微调 */
+
+/* 步骤卡：序号标题更明确，弱化说明文字 */
+.card-title { letter-spacing: .3rpx; }
+.card-sub { font-size: 22rpx; }
+
+/* 长说明与按钮：精简字号，禁止切换项折行 */
+.config-tip { font-size: 22rpx; line-height: 1.55; word-break: break-word; }
+.ant-segmented-item { font-size: 24rpx; white-space: nowrap; padding: 18rpx 4rpx; }
+.ant-segmented-item.active { font-size: 24rpx; }
+
+/* 已配置信息值等宽（全局 ant-kv-v 已设 mono），这里强化设备号可读性 */
+.ant-kv { font-size: 23rpx; }
+.ant-kv-k { width: 190rpx; font-size: 23rpx; }
+.ant-kv-v { font-size: 22rpx; }
+
+/* HAR 导入区上方两个全局展示框 */
+.har-boxes { margin-top: 20rpx; }
+.har-boxes-title { font-size: 24rpx; font-weight: 600; color: var(--ink); }
+.har-box {
+  width: 100%; box-sizing: border-box; margin-top: 14rpx;
+  padding: 18rpx 20rpx; border-radius: var(--r-ctrl);
+  background: var(--brand-soft); border: 1rpx solid var(--brand-line);
+  font-size: 23rpx; line-height: 1.55; color: var(--ink-2);
+  white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere;
+}
+.har-box-copy {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 16rpx;
+  background: var(--surface); border-color: var(--line-strong);
+  transition: background .2s, border-color .2s;
+}
+.har-box-copy:active { background: var(--brand-soft); border-color: var(--brand-line); }
+.har-box-text { flex: 1; min-width: 0; white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; }
+.har-box-copy-tip {
+  flex-shrink: 0; font-size: 22rpx; font-weight: 600; color: var(--brand);
+  white-space: nowrap; padding-top: 4rpx;
+}
+.har-box-empty { color: var(--faint); }
+.har-box-input { margin-top: 14rpx; min-height: 120rpx; font-size: 23rpx; }

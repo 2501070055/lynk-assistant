@@ -1,0 +1,62 @@
+/* 通知页局部样式 —— 在全局设计系统之上做监听卡片的层次微调 */
+
+/* 邮箱配置区：标签与输入更紧凑，减少视觉噪音（WXSS 不用子选择器，统一用后代选择器） */
+.card .card-title:first-child { margin-bottom: 4rpx; }
+
+/* 监听卡片头行 7:3：描述占 70%，开关占 30% 靠右 */
+.ant-card-head-title .card-title { font-size: 28rpx; }
+.ant-card-head-title .card-sub { font-size: 23rpx; }
+
+/* 最近发送时间：等宽数字 */
+.hint.mono { font-family: var(--font-num); font-size: 21rpx; color: var(--faint); }
+
+/* ===== 折叠：合集下四个定时任务 ===== */
+.sub-fold-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 20rpx;
+}
+
+/* 折叠箭头：向右→向下，点击旋转 */
+.fold-arrow {
+  width: 18rpx; height: 18rpx; flex-shrink: 0;
+  border-right: 3rpx solid var(--sub);
+  border-bottom: 3rpx solid var(--sub);
+  transform: rotate(45deg);
+  transition: transform .2s ease;
+  margin-right: 6rpx;
+}
+.fold-arrow.open { transform: rotate(135deg); }
+
+/* 折叠体：展开后从头部视觉分隔 */
+.fold-body { margin-top: 8rpx; }
+
+/* 定时任务合集下的二级折叠头 */
+.sub-fold-head {
+  margin-top: 24rpx; padding: 18rpx 0;
+  border-top: 1rpx solid var(--line);
+  border-bottom: 1rpx solid var(--line);
+}
+.sub-fold-label { font-size: 26rpx; color: var(--ink); font-weight: 500; }
+.sub-fold-count {
+  font-size: 21rpx; color: var(--brand); font-weight: 400;
+  margin-left: 16rpx; padding: 4rpx 14rpx;
+  background: var(--brand-soft); border-radius: var(--r-pill);
+  font-family: var(--font-num);
+}
+
+/* 按钮行统一走全局 .btn-row（等分占满一行、文字不换行），此处不再覆盖 */
+
+/* 四个邮件内容开关：标题与开关同一水平行，时间另起一行 */
+.task-row { display: block; padding: 18rpx 0; }
+.task-row-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 20rpx;
+}
+.task-row-title {
+  flex: 1; min-width: 0; font-size: 28rpx; font-weight: 500;
+  color: var(--ink); line-height: 1.4;
+}
+.task-row .token-check-time { margin-top: 12rpx; padding: 0; }
+
+/* 刷新令牌监听：邮箱未配置时置灰，点击仍提示配置路径 */
+.ui-switch.ui-switch-disabled { opacity: .4; }
+.token-check-time.is-disabled { opacity: .45; }

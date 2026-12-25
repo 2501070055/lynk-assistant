@@ -1,0 +1,23 @@
+<view class="dock" aria-label="主导航">
+  <view
+    wx:for="{{list}}"
+    wx:key="pagePath"
+    class="dock-item {{active === index ? 'active' : ''}}"
+    data-index="{{index}}"
+    bindtap="onTap"
+    role="tab"
+    aria-checked="{{active === index}}"
+    aria-label="{{item.text}}"
+  >
+    <view class="dock-icon-wrap">
+      <image
+        class="dock-icon"
+        src="/assets/icons/{{item.icon}}{{active === index ? '-on' : ''}}.png"
+        mode="aspectFit"
+        aria-hidden="true"
+      />
+      <view class="dock-indicator" />
+    </view>
+    <text class="dock-label">{{item.text}}</text>
+  </view>
+</view>

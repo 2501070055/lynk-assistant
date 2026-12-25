@@ -1,0 +1,47 @@
+<view class="page">
+  <view class="hero hero-panel">
+    <image class="hero-bg" src="/assets/bg-hero-line.png" mode="aspectFill" />
+    <view class="hero-content">
+      <view class="hero-eyebrow">HISTORY · LOG</view>
+      <view class="hero-title">任务历史</view>
+      <view class="hero-sub">签到 · 分享 · 打卡 · 评论 · 补签 · 领券</view>
+      <view class="hero-meta">最近 30 条 / 分类</view>
+    </view>
+  </view>
+
+  <view wx:if="{{!logged}}" class="card offset-l ant-empty-login">
+    <view class="ant-empty-icon"></view>
+    <view class="card-title">请先完成微信登录</view>
+    <view class="card-sub" style="text-align:center">登录后即可查看各项任务历史记录</view>
+    <button class="btn btn-primary btn-block" style="margin-top:28rpx" bindtap="goHome">返回控制台</button>
+  </view>
+
+  <block wx:else>
+    <view wx:if="{{loading}}" class="card">
+      <view class="empty">历史记录加载中…</view>
+    </view>
+    <view wx:elif="{{error}}" class="card offset-r">
+      <view class="ant-alert ant-alert-warning">{{error}}</view>
+      <view class="btn-row">
+        <button class="btn btn-default btn-block" bindtap="reload">重新加载</button>
+      </view>
+    </view>
+    <view wx:else class="card offset-r history-card">
+      <view class="card-title">全部记录</view>
+      <view class="card-sub history-sub">各类任务最近 30 条记录，点击分类展开或收起</view>
+      <history-panel
+        wx:for="{{sections}}"
+        wx:key="kind"
+        kind="{{item.kind}}"
+        title="{{item.title}}"
+        count-text="{{item.countText}}"
+        expanded="{{item.expanded}}"
+        items="{{item.items}}"
+        empty-text="{{item.emptyText}}"
+        bind:toggle="onToggle"
+      />
+    </view>
+  </block>
+
+  <view class="foot-note">历史记录按微信身份隔离存储</view>
+</view>

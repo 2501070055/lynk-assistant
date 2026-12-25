@@ -1,0 +1,2 @@
+/* 定时任务面板复用全局 app.wxss 的 .task-row / .ui-switch / .token-check-time 样式 */
+:host { display: block; position: relative; z-index: 1; }

@@ -1,0 +1,54 @@
+/* 每日任务行组件：复用全局 app.wxss 的 .task-row / .btn，仅保留首页页面对任务行的排布覆写 */
+:host { display: block; position: relative; z-index: 1; }
+
+.task-row { border-bottom: 1rpx solid var(--line); }
+.task-row.task-row-last { border-bottom: none; }
+
+.task-done-line { display: flex; align-items: center; gap: 10rpx; margin-top: 10rpx; }
+.task-star {
+  font-size: 24rpx; line-height: 1; color: var(--success);
+  text-shadow: 0 0 12rpx rgba(46, 125, 91, .45);
+  animation: starGlow 2.4s ease-in-out infinite;
+}
+.task-stamp { font-family: var(--font-num); font-size: 20rpx; color: var(--faint); letter-spacing: .3rpx; }
+@keyframes starGlow {
+  0%   { opacity: .75; }
+  50%  { opacity: 1; }
+  100% { opacity: .75; }
+}
+
+.task-row-info { flex: 1; min-width: 0; padding-right: 24rpx; box-sizing: border-box; }
+.task-row-title {
+  display: -webkit-box; min-width: 0;
+  font-size: 26rpx; font-weight: 500; line-height: 1.4;
+  color: var(--ink);
+  white-space: normal; word-break: break-all;
+  -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+.task-title-strong { font-weight: 700; }
+.task-row-demo-note {
+  font-size: 22rpx; line-height: 1.5; margin-top: 6rpx;
+  color: var(--sub); white-space: normal; word-break: break-all;
+}
+.demo-badge {
+  display: inline-block; flex-shrink: 0;
+  font-size: 20rpx; line-height: 1.4; color: var(--warning);
+  background: var(--warning-bg); border-radius: 6rpx;
+  padding: 2rpx 10rpx; margin-right: 6rpx;
+}
+.task-row-desc {
+  display: -webkit-box; min-width: 0;
+  font-size: 22rpx; line-height: 1.5; margin-top: 6rpx;
+  color: var(--sub);
+  white-space: normal; word-break: break-all;
+  -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+button.task-row-btn {
+  flex-shrink: 0; width: 160rpx; min-width: 160rpx;
+  padding: 0 16rpx; height: 88rpx; min-height: 88rpx;
+  font-size: 25rpx; letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: reduce) {
+  .task-star { animation: none; }
+}
