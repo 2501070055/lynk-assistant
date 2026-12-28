@@ -73,12 +73,13 @@
       </view>
     </view>
 
-    <!-- QQ 群号：紧随公告，所有人一键复制，管理员可编辑 -->
+    <!-- QQ 群号：紧随公告，点群号文字即复制，管理员可编辑 -->
     <view class="card offset-l qqgroup-card">
       <view class="row-between">
-        <view class="qqgroup-main" wx:if="{{!qqGroupEditing}}" bindtap="copyQQGroup" role="button">
+        <view class="qqgroup-main" wx:if="{{!qqGroupEditing}}">
           <view class="card-title">QQ 群号</view>
-          <text class="card-sub" user-select="true">{{qqGroup.qqGroup || '管理员尚未设置 QQ 群号'}}</text>
+          <text wx:if="{{qqGroup.qqGroup}}" class="card-sub qqgroup-value" user-select="true" bindtap="copyQQGroup" role="button">{{qqGroup.qqGroup}}</text>
+          <text wx:else class="card-sub">管理员尚未设置 QQ 群号</text>
         </view>
         <view class="qqgroup-main" wx:else>
           <view class="card-title">编辑 QQ 群号</view>
@@ -93,9 +94,6 @@
           <button class="btn btn-default" bindtap="cancelQQGroup">取消</button>
         </view>
       </block>
-      <view wx:elif="{{qqGroup.qqGroup}}" class="btn-row" style="margin-top:16rpx">
-        <button class="btn btn-default btn-block" bindtap="copyQQGroup">一键复制</button>
-      </view>
     </view>
 
     <!-- 待处理提醒合并：折叠态只显示最紧急一条，展开显示全部 -->

@@ -155,6 +155,14 @@ button.task-row-btn {
 .pending-card .notice-bar:last-child,
 .pending-card .auth-low-bar:last-child { margin-bottom: 0; }
 
-/* ===== QQ 群号卡片（公告下方） ===== */
+/* ===== QQ 群号卡片（公告下方，点群号即复制） ===== */
 .qqgroup-main { flex: 1; min-width: 0; }
 .qqgroup-card .card-sub { display: block; }
+.qqgroup-value {
+  margin-top: 6rpx;
+  font-size: 30rpx;
+  font-weight: 600;
+  color: var(--brand);
+  letter-spacing: 1rpx;
+}
+.qqgroup-value:active { opacity: .6; }
