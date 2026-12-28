@@ -72,7 +72,7 @@
 .auth-user-meta { font-size: 23rpx; color: var(--sub); margin-top: 8rpx; }
 .auth-user-meta.warn { color: var(--warning); margin-top: 6rpx; }
 /* 管理员操作按钮组：与全局按钮行同一设计语言 —— 不换行、等分占满、文字不省略换行 */
-.auth-actions { display: flex; gap: 12rpx; margin-top: 18rpx; flex-wrap: nowrap; width: 100%; box-sizing: border-box; }
+.auth-actions { display: flex; flex-direction: column; gap: 12rpx; margin-top: 18rpx; flex-wrap: nowrap; width: 100%; box-sizing: border-box; }
 
 /* 紧凑按钮 */
 button.btn.btn-xs,
@@ -312,5 +312,5 @@ button.btn.btn-danger { color: var(--danger); border-color: var(--danger-line); 
   color: var(--danger); background: var(--danger-bg); border-radius: var(--r-pill);
 }
 .auth-actions-row { display: flex; gap: 12rpx; width: 100%; box-sizing: border-box; }
-.auth-actions-danger { margin-top: 12rpx; }
+.auth-actions-danger { margin-top: 0; }
 .auth-adcfg { margin-top: 0; padding-top: 0; border-top: none; }
