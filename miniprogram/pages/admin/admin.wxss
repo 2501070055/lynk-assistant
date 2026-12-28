@@ -236,6 +236,15 @@ button.btn.btn-danger { color: var(--danger); border-color: var(--danger-line); 
 
 /* ===== 管理员：错误日志看板（今天 + 昨天） ===== */
 .err-board { background: var(--surface); }
+.err-board .board-head > view:first-child { flex: 1; min-width: 0; }
+.err-copy { flex-shrink: 0; white-space: nowrap; }
+.err-log-scroll {
+  height: 420rpx;
+  margin-top: 12rpx;
+  padding-right: 6rpx;
+  box-sizing: border-box;
+}
+.err-log-scroll .err-log:first-child { margin-top: 0; }
 .err-log {
   background: var(--brand-soft); border: 1rpx solid var(--brand-line); border-radius: 12rpx;
   padding: 12rpx 16rpx; margin-top: 10rpx;

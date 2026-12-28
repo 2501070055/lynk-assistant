@@ -121,16 +121,18 @@
             <view class="board-title">错误日志看板</view>
             <view class="board-sub">{{errorBoard.yesterday}} 与 {{errorBoard.today}} · 共 {{errorBoard.total}} 条（今天 {{errorBoard.countToday}} / 昨天 {{errorBoard.countYesterday}}）</view>
           </view>
-          <text class="ant-link" bindtap="copyErrorLogs">一键复制</text>
+          <text class="ant-link err-copy" bindtap="copyErrorLogs">复制</text>
         </view>
         <block wx:if="{{errorBoard.logs.length > 0}}">
-          <view class="err-log" wx:for="{{pageErrorRows}}" wx:key="index">
-            <view class="err-log-head">
-              <text class="err-log-time">{{item.timeText}}</text>
-              <text class="err-log-tag">{{item.tag}}</text>
+          <scroll-view class="err-log-scroll" scroll-y="true" enhanced="true" show-scrollbar="true">
+            <view class="err-log" wx:for="{{pageErrorRows}}" wx:key="index">
+              <view class="err-log-head">
+                <text class="err-log-time">{{item.timeText}}</text>
+                <text class="err-log-tag">{{item.tag}}</text>
+              </view>
+              <view class="err-log-text">{{item.text}}</view>
             </view>
-            <view class="err-log-text">{{item.text}}</view>
-          </view>
+          </scroll-view>
           <view class="auth-pager board-pager" wx:if="{{errorPages > 1}}">
             <button class="btn btn-default btn-xs" bindtap="prevErrorPage" disabled="{{errorPage <= 1}}">上一页</button>
             <text class="auth-pager-info">{{errorPage}} / {{errorPages}}</text>
@@ -138,7 +140,7 @@
           </view>
         </block>
         <view class="board-empty" wx:else>今天与昨天暂无错误日志</view>
-        <view class="board-note">显示云函数今天与昨天两自然日（北京时间）的错误日志，可一键复制全部；与上方实时任务与邮件看板共用刷新。</view>
+        <view class="board-note">显示云函数今天与昨天两自然日（北京时间）的错误日志，可在滑块内滑动查看或点「复制」复制全部；与上方实时任务与邮件看板共用刷新。</view>
       </view>
 
       <view class="ant-segmented">
