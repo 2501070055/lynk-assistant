@@ -6,7 +6,8 @@ const {
   C_AUTH, C_CONFIG, C_SCHEDULE, C_STATE,
   AD_REWARD_DAYS, AD_DAILY_LIMIT,
   TIMER_BATCH_CONCURRENCY, TIMER_MAX_PER_RUN, TIMER_SCAN_LIMIT, SCHEDULE_PAGE_SIZE, SCHEDULE_MAX_PAGES,
-  TIMER_BUDGET_MS, CATCHUP_DELAY_MIN, CATCHUP_MAX_PER_RUN, CATCHUP_MAX_ATTEMPTS
+  TIMER_BUDGET_MS, CATCHUP_DELAY_MIN, CATCHUP_MAX_PER_RUN, CATCHUP_MAX_ATTEMPTS,
+  PARTNER_RALLY_MAX_PER_RUN
 } = require('./constants.js')
 const { bjDateStr, bjDayEndTs, credInvalidUntil, credInvalidActive } = require('./calendar.js')
 const { hasMailConfig, sendMail, scheduleBatchMailText } = require('./mail.js')
@@ -262,6 +263,20 @@ function isCredInvalidResult(r) {
     (r.sign && isCredInvalidCode(r.sign.code)) || (r.status && isCredInvalidCode(r.status.code))
 }
 
+// 今日是否已领地打卡成功：兼容新字段 lastPartnerSuccessDay、旧 partnerTask.ok+at 与历史记录
+function partnerSuccessToday(st, today) {
+  if (!st) return false
+  if (st.lastPartnerSuccessDay === today) return true
+  const t = st.partnerTask
+  if (t && t.ok && t.at && bjDateStr(t.at) === today) return true
+  if (Array.isArray(st.partnerHistory)) {
+    for (const h of st.partnerHistory) {
+      if (h && h.day === today && h.ok) return true
+    }
+  }
+  return false
+}
+
 async function runTasksForUser(oid) {
   const result = { steps: [] }
   let status = null
@@ -353,6 +368,12 @@ async function timerTrigger(triggerName) {
     const hh = bj.getUTCHours(), mm = bj.getUTCMinutes()
     const bucket = Math.floor(mm / 10) * 10
     const today = bjDateStr()
+    // 今日已领地打卡成功的成员数：>0 说明官方活动至少在今日某个时段已开启
+    const todayPartnerSuccessCount = Object.keys(stateMap).filter(function (oid) {
+      return partnerSuccessToday(stateMap[oid], today)
+    }).length
+    // 通过「凭据过期 / 授权 / 熔断」三项预筛的成员，供活动窗口跟随补跑复用，避免重复查库
+    const eligible = []
 
     // 定时任务完成标记：只在真正执行成功后再写，
     // 避免函数超时被掐断时误标记导致当天漏跑且不再补跑
@@ -392,7 +413,7 @@ async function timerTrigger(triggerName) {
     }
     // 所有已开启任务都已出结果（成功/失败/跳过），或已不可能再执行（补跑次数用尽 / 凭据熔断至次日）时，
     // 发一封汇总邮件（每轮都检查，支持错峰补发）；失败与补跑失败同样照常发信，并写明未执行原因。
-    const maybeSendBatch = async function (oid, job) {
+    const maybeSendBatch = async function (oid, job, rallyActive) {
       const cur = await getState(oid) || {}
       const b = (cur.batchTaskResults && cur.batchTaskResults.day === today) ? cur.batchTaskResults : null
       if (!b || b.sent) return
@@ -412,6 +433,10 @@ async function timerTrigger(triggerName) {
         if (map[k]) return true
         const spec = TASK_SPECS.find(function (s) { return s.key === k })
         if (!spec) return false
+        // 领地伙伴：今日已有成员成功时，未成功的成员仍可能在「跟随补跑」中补一次，
+        // 不因早上活动未开启的跳过标记或补跑额度耗尽而提前判终结发占位邮件
+        if (k === 'partner' && rallyActive && !credCooling &&
+            !partnerSuccessToday(cur, today) && cur.partnerRallyDay !== today) return false
         if (cur[spec.mark] === today) return true
         if (spec.skipDay && cur[spec.skipDay] === today) return true
         const p = planOf(job, spec)
@@ -527,6 +552,7 @@ async function timerTrigger(triggerName) {
           reason: '领克凭据已实测失效，熔断跳过（至今日 24:00）', coolUntil: coolUntil })
         continue
       }
+      eligible.push({ oid: oid, job: job, st: st })
       const tasks = TASK_SPECS.filter(function (spec) { return hitSpec(job, st, spec) })
       if (tasks.length > 0) {
         queue.push({ oid: oid, job: job, st: st, tasks: tasks, catchup: false })
@@ -564,6 +590,9 @@ async function timerTrigger(triggerName) {
     }
 
     // 单个成员的任务仍按顺序执行，避免同一成员的 state 被并发覆盖
+    let rallySuccessThisRun = 0          // 本轮领地打卡真实成功次数（含跟随补跑前的主队列）
+    let inactiveThisRun = 0              // 本轮观察到「官方活动未开启」的次数
+    const partnerTriedOids = new Set()   // 本轮已实际发起过领地打卡的成员，避免同轮连续两次写请求
     const runOne = async function (item) {
       const oid = item.oid, batchOn = !!item.st.notifyOnScheduleBatch
       // 补跑次数只在本轮确有任务实际执行时计一次；活动未开启等「当日跳过」不计入，
@@ -589,11 +618,13 @@ async function timerTrigger(triggerName) {
             continue
           }
           const rr = await spec.run(oid)
+          if (spec.key === 'partner') partnerTriedOids.add(oid)
           // 官方活动未开启等非故障跳过：写当日跳过标记，后续轮次与补跑都不再执行、不消耗补跑次数
           if (spec.skipCodes && rr && spec.skipCodes[rr.code]) {
             const patch = {}
             patch[spec.skipDay] = today
             await setState(oid, patch)
+            if (rr.code === 'PARTNER_INACTIVE') inactiveThisRun++
             const reason = rr.error || rr.msg || '活动未开启，跳过'
             const skipped = {
               ok: true, skipped: true, code: rr.code, error: reason,
@@ -610,7 +641,12 @@ async function timerTrigger(triggerName) {
             return
           }
           await countCatchupOnce()
-          await markAutoDone(oid, spec.mark, spec.ok(rr))
+          const runOk = spec.ok(rr)
+          if (spec.key === 'partner') {
+            if (runOk) rallySuccessThisRun++
+            else if (rr && rr.code === 'PARTNER_INACTIVE') inactiveThisRun++
+          }
+          await markAutoDone(oid, spec.mark, runOk)
           results.push({ openid: oid, type: spec.key, catchup: !!item.catchup, result: rr })
           if (batchOn) await recordBatchResult(oid, spec.key, rr)
         } catch (e) {
@@ -618,13 +654,13 @@ async function timerTrigger(triggerName) {
           results.push({ openid: oid, type: spec.key, catchup: !!item.catchup, error: e.message })
         }
       }
-      // 合集监听：检查是否所有已开启任务都跑完，跑完则发一封汇总邮件
-      if (batchOn) await maybeSendBatch(oid, item.job)
     }
 
     // 按小并发分片执行不同成员，单个成员异常不影响同批其他人
+    // 已知今日有人打卡成功时，主队列只占 75% 预算，给「跟随补跑」留出同轮执行时间
+    const phaseBudget = todayPartnerSuccessCount > 0 ? Math.floor(budgetMs * 0.75) : budgetMs
     for (let i = 0; i < selected.length; i += concurrency) {
-      if (Date.now() - startedAt >= budgetMs) {
+      if (Date.now() - startedAt >= phaseBudget) {
         results.push({ type: 'budget', stoppedAt: i, remaining: selected.length - i,
           reason: '单轮时间预算用尽，剩余成员留给下一轮' })
         log.warn('[timer] stop by time budget', selected.length - i)
@@ -638,6 +674,92 @@ async function timerTrigger(triggerName) {
       settled.forEach(function (s, idx) {
         if (!s.ok) results.push({ openid: batch[idx].oid, type: 'batchError', error: s.error })
       })
+    }
+
+    // 领地伙伴「跟随补跑」：当天已有成员打卡成功（说明官方活动窗口已开），
+    // 且本轮没有只看到「活动未开启」时，给今日尚未成功、已开启定时打卡的成员各补一次。
+    // 不消耗常规补跑次数，绕过早上活动关闭写入的 partnerInactiveDay，
+    // 每人每天最多跟随补跑一次（partnerRallyDay），不重复打扰。
+    const rallyActive = (todayPartnerSuccessCount > 0 || rallySuccessThisRun > 0) &&
+      !(inactiveThisRun > 0 && rallySuccessThisRun === 0)
+    log.info('[timer] partner rally check', 'active=' + rallyActive,
+      'todaySuccess=' + todayPartnerSuccessCount, 'runSuccess=' + rallySuccessThisRun, 'inactive=' + inactiveThisRun)
+    if (rallyActive) {
+      const partnerSpec = TASK_SPECS.find(function (s) { return s.key === 'partner' })
+      const candidates = []
+      for (const e of eligible) {
+        if (!e.job.partnerEnabled) continue
+        if (partnerTriedOids.has(e.oid)) continue
+        const cur = await getState(e.oid) || e.st
+        if (partnerSuccessToday(cur, today) || cur.partnerRallyDay === today) continue
+        if (credInvalidActive(cur)) continue
+        candidates.push({ oid: e.oid, job: e.job, st: cur,
+          tasks: [partnerSpec], catchup: false, rally: true,
+          planMin: planOf(e.job, partnerSpec).minuteOfDay })
+      }
+      candidates.sort(function (a, b) { return a.planMin - b.planMin })
+      const rallyLimit = Math.max(0, Number(PARTNER_RALLY_MAX_PER_RUN) || 30)
+      const rallyPicked = candidates.slice(0, rallyLimit)
+      results.push({ type: 'partnerRally', active: true, todaySuccess: todayPartnerSuccessCount,
+        runSuccess: rallySuccessThisRun, inactive: inactiveThisRun,
+        candidates: candidates.length, picked: rallyPicked.length })
+      if (candidates.length > rallyPicked.length) {
+        results.push({ type: 'partnerRallyDefer', total: candidates.length, picked: rallyPicked.length,
+          reason: '跟随补跑单轮限量，剩余成员留给下一轮' })
+      }
+      for (const item of rallyPicked) {
+        if (!selected.some(function (x) { return x.oid === item.oid })) selected.push(item)
+      }
+      const runPartnerRally = async function (item) {
+        const oid = item.oid, batchOn = !!item.st.notifyOnScheduleBatch
+        try {
+          const rr = await runPartnerForUser(oid)
+          const patch = { partnerRallyDay: today }
+          if (isCredInvalidResult(rr)) {
+            await setState(oid, patch)
+            if (batchOn) await recordBatchResult(oid, 'partner', rr)
+            await markCredInvalid(oid, rr)
+            return
+          }
+          const okRun = !!(rr && rr.ok && !rr.skipped)
+          if (okRun) {
+            patch.lastAutoPartnerDay = today
+            patch.partnerInactiveDay = '' // 活动已恢复，清掉早上未开启时的跳过标记
+            rallySuccessThisRun++
+          } else if (rr && rr.code === 'PARTNER_INACTIVE') {
+            patch.partnerInactiveDay = today
+            inactiveThisRun++
+          }
+          await setState(oid, patch)
+          results.push({ openid: oid, type: 'partner', rally: true, result: rr })
+          if (batchOn) await recordBatchResult(oid, 'partner', rr)
+        } catch (e) {
+          results.push({ openid: oid, type: 'partner', rally: true, error: e.message })
+        }
+      }
+      for (let i = 0; i < rallyPicked.length; i += concurrency) {
+        if (Date.now() - startedAt >= budgetMs) {
+          results.push({ type: 'partnerRallyBudget', stoppedAt: i, remaining: rallyPicked.length - i,
+            reason: '单轮时间预算用尽，剩余跟随补跑留给下一轮' })
+          break
+        }
+        const batch = rallyPicked.slice(i, i + concurrency)
+        await Promise.all(batch.map(function (item) {
+          return runPartnerRally(item).then(function () { return { ok: true } },
+            function (e) { return { ok: false, error: (e && e.message) || '跟随补跑异常' } })
+        }))
+      }
+    } else {
+      results.push({ type: 'partnerRally', active: false, todaySuccess: todayPartnerSuccessCount,
+        runSuccess: rallySuccessThisRun, inactive: inactiveThisRun })
+    }
+
+    // 合集监听：全部任务（含跟随补跑）执行完后统一检查是否该发汇总邮件
+    for (const item of selected) {
+      if (item.st.notifyOnScheduleBatch) {
+        try { await maybeSendBatch(item.oid, item.job, rallyActive) }
+        catch (e) { results.push({ openid: item.oid, type: 'batchMail', error: (e && e.message) || '汇总邮件发送失败' }) }
+      }
     }
   } catch (e) { results.push({ type: 'task', error: e.message }) }
   return results

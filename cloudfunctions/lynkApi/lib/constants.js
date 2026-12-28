@@ -71,6 +71,9 @@ module.exports = {
   CATCHUP_DELAY_MIN: 30,
   CATCHUP_MAX_PER_RUN: 30,
   CATCHUP_MAX_ATTEMPTS: 2,
+  // 领地伙伴「跟随补跑」：当天已有成员打卡成功（官方活动窗口已开）时，
+  // 给今日尚未成功的成员各补一次，不消耗常规补跑次数；单轮限量，剩余留给下一轮
+  PARTNER_RALLY_MAX_PER_RUN: 30,
   REFRESH_H5_TIMEOUT_MS: 15000,   // refreshToken 回退 H5 签名通道超时（原硬编码在 auth.js）
   REFRESH_HTTP_RETRY_MAX: 0,      // refresh 为 GET，但失败即判凭据不可用，关闭自动重试以免翻倍等待
   PROBE_MINI_TIMEOUT_MS: 10000,   // 小程序凭据探测单个接口超时（原硬编码 10000）
