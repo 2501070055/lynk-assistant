@@ -395,6 +395,7 @@ Page({
     this.setData({ scheduleTasksExpanded: !this.data.scheduleTasksExpanded })
   },
 
+  quickLogin: function () { app.quickLogin('微信登录与身份识别') },
   goMine: function () { wx.switchTab({ url: '/pages/mine/mine' }) },
   goConfig: function () { wx.switchTab({ url: '/pages/config/config' }) }
 })

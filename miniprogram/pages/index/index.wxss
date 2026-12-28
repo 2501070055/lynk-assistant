@@ -139,3 +139,18 @@ button.task-row-btn {
 @media (prefers-reduced-motion: reduce) {
   .sk-line, .sk-pill, .sk-block { animation: none; opacity: .75; }
 }
+
+/* ===== 待处理合并卡片 ===== */
+.pending-card { padding-bottom: 4rpx; }
+.pending-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding-bottom: 12rpx;
+}
+.pending-title { font-size: 26rpx; font-weight: 600; color: var(--ink); }
+.pending-toggle { font-size: 23rpx; color: var(--brand); }
+.pending-card .ant-alert,
+.pending-card .notice-bar,
+.pending-card .auth-low-bar { margin-bottom: 12rpx; }
+.pending-card .ant-alert:last-child,
+.pending-card .notice-bar:last-child,
+.pending-card .auth-low-bar:last-child { margin-bottom: 0; }

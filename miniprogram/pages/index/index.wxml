@@ -17,8 +17,8 @@
   <view wx:if="{{!logged}}" class="card offset-l ant-empty-login">
     <view class="ant-empty-icon"></view>
     <view class="card-title">请先完成微信登录</view>
-    <view class="card-sub" style="text-align:center">控制台数据仅对你的微信身份可见，登录后即可查看</view>
-    <button class="btn btn-primary btn-block" style="margin-top:28rpx" bindtap="goMine">前往「我的」登录</button>
+    <view class="card-sub" style="text-align:center">登录后即可查看控制台数据</view>
+    <button class="btn btn-primary btn-block" style="margin-top:28rpx" bindtap="quickLogin">微信登录</button>
   </view>
 
   <block wx:if="{{logged}}">
@@ -42,41 +42,42 @@
       </view>
     </block>
     <block wx:else>
-    <!-- 授权不足提醒 -->
-    <view wx:if="{{authLow && !mailConfigured}}" class="notice-bar" bindtap="goNotice">
-      授权仅剩 {{authLowDays}} 天，尚未配置邮箱无法接收提醒，点此前往「通知」页配置 →
-    </view>
-    <view wx:elif="{{authLow}}" class="auth-low-bar">授权仅剩 {{authLowDays}} 天，每日任务与定时任务即将不可用，请尽快申请授权或看广告续期</view>
-
-    <!-- 凭据过期 7 天宽限期提醒 -->
-    <view wx:if="{{configured && credentialExpired && credentialDeleteDays > 0}}" class="ant-alert ant-alert-error" bindtap="goConfig">
-      领克凭据已过期，{{credentialDeleteDays}} 天后将自动删除并清除关联配置，点此前往「账号」页重新登录 →
-    </view>
-    <view wx:elif="{{configured && credentialExpired}}" class="ant-alert ant-alert-error" bindtap="goConfig">
-      领克凭据已过期，即将自动删除并清除关联配置，点此前往「账号」页重新登录 →
-    </view>
-
-    <!-- 公告 -->
-    <view class="card offset-r notice-card">
-      <view class="row-between">
-        <view class="card-title">公告</view>
-        <text wx:if="{{notice.canEdit && !noticeEditing}}" class="ant-link" bindtap="editNotice">编辑</text>
+    <!-- 待处理提醒合并：折叠态只显示最紧急一条，展开显示全部 -->
+    <view wx:if="{{authLow || (configured && credentialExpired) || !configured}}" class="card pending-card">
+      <view class="pending-head" bindtap="togglePending" role="button" aria-expanded="{{pendingExpanded}}">
+        <text class="pending-title">待处理 {{((authLow ? 1 : 0) + ((configured && credentialExpired) ? 1 : 0) + (!configured ? 1 : 0))}} 项</text>
+        <text class="pending-toggle">{{pendingExpanded ? '收起' : '展开'}}</text>
       </view>
-      <block wx:if="{{noticeEditing}}">
-        <textarea class="input textarea notice-editor" placeholder="输入公告内容（最多 2000 字）" maxlength="2000" value="{{noticeDraft}}" bindinput="onNoticeInput" auto-height />
-        <view class="btn-row">
-          <button class="btn btn-primary" bindtap="saveNotice">保存</button>
-          <button class="btn btn-default" bindtap="cancelNotice">取消</button>
+      <block wx:if="{{!pendingExpanded}}">
+        <view wx:if="{{configured && credentialExpired && credentialDeleteDays > 0}}" class="ant-alert ant-alert-error" bindtap="goConfig">
+          领克凭据已过期，{{credentialDeleteDays}} 天后将自动删除并清除关联配置，点此前往「账号」页重新登录 →
         </view>
+        <view wx:elif="{{configured && credentialExpired}}" class="ant-alert ant-alert-error" bindtap="goConfig">
+          领克凭据已过期，即将自动删除并清除关联配置，点此前往「账号」页重新登录 →
+        </view>
+        <view wx:elif="{{!configured}}" class="ant-alert ant-alert-info" bindtap="goConfig">
+          尚未登录领克账号，前往「账号」页登录 →
+        </view>
+        <view wx:elif="{{authLow && !mailConfigured}}" class="notice-bar" bindtap="goNotice">
+          授权仅剩 {{authLowDays}} 天，尚未配置邮箱无法接收提醒，点此前往「通知」页配置 →
+        </view>
+        <view wx:elif="{{authLow}}" class="auth-low-bar">授权仅剩 {{authLowDays}} 天，每日任务与定时任务即将不可用，请尽快申请授权或看广告续期</view>
       </block>
       <block wx:else>
-        <view wx:if="{{notice.content}}" class="notice-content">{{notice.content}}</view>
-        <view wx:else class="notice-content notice-empty">暂无公告</view>
+        <view wx:if="{{configured && credentialExpired && credentialDeleteDays > 0}}" class="ant-alert ant-alert-error" bindtap="goConfig">
+          领克凭据已过期，{{credentialDeleteDays}} 天后将自动删除并清除关联配置，点此前往「账号」页重新登录 →
+        </view>
+        <view wx:elif="{{configured && credentialExpired}}" class="ant-alert ant-alert-error" bindtap="goConfig">
+          领克凭据已过期，即将自动删除并清除关联配置，点此前往「账号」页重新登录 →
+        </view>
+        <view wx:if="{{!configured}}" class="ant-alert ant-alert-info" bindtap="goConfig">
+          尚未登录领克账号，前往「账号」页登录 →
+        </view>
+        <view wx:if="{{authLow && !mailConfigured}}" class="notice-bar" bindtap="goNotice">
+          授权仅剩 {{authLowDays}} 天，尚未配置邮箱无法接收提醒，点此前往「通知」页配置 →
+        </view>
+        <view wx:elif="{{authLow}}" class="auth-low-bar">授权仅剩 {{authLowDays}} 天，每日任务与定时任务即将不可用，请尽快申请授权或看广告续期</view>
       </block>
-    </view>
-
-    <view wx:if="{{!configured}}" class="ant-alert ant-alert-info" bindtap="goConfig">
-      尚未登录领克账号，前往「账号」页登录 →
     </view>
 
     <block wx:if="{{configured}}">
@@ -124,25 +125,6 @@
         <view wx:if="{{warnings.length}}" class="ant-alert ant-alert-warning">部分状态获取异常：{{warnings}}</view>
       </view>
 
-      <!-- 任务进度 -->
-      <view class="card offset-l">
-        <view class="section-title"><text>任务进度</text><text class="hint" style="margin:0">来自账号任务中心</text></view>
-        <view wx:if="{{tasks.length === 0}}" class="empty">登录后即可查看任务进度</view>
-        <view wx:for="{{tasks}}" wx:key="name" class="task-progress-item">
-          <view class="row-between">
-            <view class="task-name">{{item.name}}</view>
-            <view class="task-percent {{item.done ? 'done' : ''}}">{{item.percent}}%</view>
-          </view>
-          <view class="ant-progress-track">
-            <view class="ant-progress-fill {{item.done ? 'done' : ''}}" style="width:{{item.percent}}%"></view>
-          </view>
-          <view class="row-between" style="margin-top:8rpx">
-            <text class="task-desc">{{item.desc || '任务进度'}}</text>
-            <text class="task-state">{{item.process}}</text>
-          </view>
-        </view>
-      </view>
-
       <!-- 每日任务：默认展开；任务行由 components/task-row 数据驱动渲染 -->
       <view class="card">
         <view class="card-fold-head" bindtap="toggleDailyTasksFold" role="button" aria-expanded="{{dailyTasksExpanded}}">
@@ -184,6 +166,25 @@
         bind:daytap="onCalendarDayTap"
       />
 
+      <!-- 任务进度 -->
+      <view class="card offset-l">
+        <view class="section-title"><text>任务进度</text><text class="hint" style="margin:0">来自账号任务中心</text></view>
+        <view wx:if="{{tasks.length === 0}}" class="empty">登录后即可查看任务进度</view>
+        <view wx:for="{{tasks}}" wx:key="name" class="task-progress-item">
+          <view class="row-between">
+            <view class="task-name">{{item.name}}</view>
+            <view class="task-percent {{item.done ? 'done' : ''}}">{{item.percent}}%</view>
+          </view>
+          <view class="ant-progress-track">
+            <view class="ant-progress-fill {{item.done ? 'done' : ''}}" style="width:{{item.percent}}%"></view>
+          </view>
+          <view class="row-between" style="margin-top:8rpx">
+            <text class="task-desc">{{item.desc || '任务进度'}}</text>
+            <text class="task-state">{{item.process}}</text>
+          </view>
+        </view>
+      </view>
+
       <!-- 定时任务：默认折叠 -->
       <view class="card">
         <view class="card-fold-head" bindtap="toggleScheduleTasksFold" role="button" aria-expanded="{{scheduleTasksExpanded}}">
@@ -198,6 +199,37 @@
         </view>
         <view wx:if="{{scheduleTasksExpanded}}" class="fold-body">
         <schedule-panel id="schedulePanel" items="{{scheduleItems}}" bind:toggle="onScheduleToggle" bind:timechange="onScheduleTimeChange" />
+        </view>
+      </view>
+
+      <!-- 公告：默认折叠，置于主操作之后 -->
+      <view class="card offset-r notice-card">
+        <view class="card-fold-head" bindtap="toggleNoticeFold" role="button" aria-expanded="{{noticeExpanded}}">
+          <view class="card-fold-main">
+            <view class="card-title">公告</view>
+            <view class="card-sub">{{notice.content ? '有最新公告，点击展开查看' : '暂无公告'}}</view>
+          </view>
+          <view class="fold-state">
+            <text class="fold-text">{{noticeExpanded ? '收起' : '展开'}}</text>
+            <view class="fold-arrow {{noticeExpanded ? 'open' : ''}}"></view>
+          </view>
+        </view>
+        <view wx:if="{{noticeExpanded}}" class="fold-body">
+          <view class="row-between" wx:if="{{notice.canEdit && !noticeEditing}}">
+            <text></text>
+            <text class="ant-link" bindtap="editNotice">编辑</text>
+          </view>
+          <block wx:if="{{noticeEditing}}">
+            <textarea class="input textarea notice-editor" placeholder="输入公告内容（最多 2000 字）" maxlength="2000" value="{{noticeDraft}}" bindinput="onNoticeInput" auto-height />
+            <view class="btn-row" style="margin-top:20rpx">
+              <button class="btn btn-primary" bindtap="saveNotice">保存</button>
+              <button class="btn btn-default" bindtap="cancelNotice">取消</button>
+            </view>
+          </block>
+          <block wx:else>
+            <view wx:if="{{notice.content}}" class="notice-content">{{notice.content}}</view>
+            <view wx:else class="notice-content notice-empty">暂无公告</view>
+          </block>
         </view>
       </view>
     </block>

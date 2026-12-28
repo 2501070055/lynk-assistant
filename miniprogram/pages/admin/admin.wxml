@@ -4,7 +4,7 @@
     <view class="hero-content">
       <view class="hero-eyebrow">ADMIN · AUTH</view>
       <view class="hero-title">授权管理</view>
-      <view class="hero-sub">用户授权 · 授权记录 · 凭据统计</view>
+      <view class="hero-sub">看板 · 授权用户 · 授权记录 · 系统设置</view>
       <view class="hero-meta">仅管理员可见</view>
     </view>
   </view>
@@ -17,14 +17,37 @@
     <view class="card-sub">请使用管理员微信账号登录后再进入；普通用户可返回「我的」页使用任务授权。</view>
   </view>
   <block wx:else>
-    <!-- ============ 管理员：授权管理 ============ -->
-    <view class="card">
+    <!-- 吸顶工具条：刷新、更新时间与待审批直达 -->
+    <view class="admin-sticky">
+      <view class="sticky-left">
+        <text class="ant-link {{adminLoading ? 'is-disabled' : ''}}" bindtap="refreshAdminData">{{adminLoading ? '刷新中' : '刷新'}}</text>
+        <text class="sticky-time">{{boardTimeText ? '更新于 ' + boardTimeText : '加载中'}}</text>
+      </view>
+      <view class="sticky-right">
+        <text class="pending-strip" wx:if="{{pendingApprovalCount > 0}}" bindtap="goPending">待审 {{pendingApprovalCount}} 人 →</text>
+        <text class="ant-tag ant-tag-success">无需授权</text>
+      </view>
+    </view>
+
+    <!-- 顶部四 Tab：看板与审批列表分离 -->
+    <view class="ant-segmented admin-tabs">
+      <view class="ant-segmented-item {{adminTab === 'board' ? 'active' : ''}}" data-tab="board" bindtap="switchAdminTab">看板</view>
+      <view class="ant-segmented-item {{adminTab === 'users' ? 'active' : ''}}" data-tab="users" bindtap="switchAdminTab">授权用户</view>
+      <view class="ant-segmented-item {{adminTab === 'logs' ? 'active' : ''}}" data-tab="logs" bindtap="switchAdminTab">授权记录</view>
+      <view class="ant-segmented-item {{adminTab === 'settings' ? 'active' : ''}}" data-tab="settings" bindtap="switchAdminTab">系统设置</view>
+    </view>
+
+    <!-- 搜索吸顶：同时过滤授权用户与授权记录 -->
+    <view class="auth-search" wx:if="{{adminTab === 'users' || adminTab === 'logs'}}">
+      <input class="input" value="{{authSearch}}" bindinput="onAuthSearchInput" placeholder="输入手机号后四位，定位用户与记录" />
+      <text wx:if="{{authSearch}}" class="ant-link" bindtap="clearAuthSearch">清除</text>
+    </view>
+
+    <!-- ==================== 看板 Tab ==================== -->
+    <view class="card" wx:if="{{adminTab === 'board'}}">
       <view class="auth-admin-head">
-        <view class="card-title">授权管理（管理员）</view>
-        <view class="row" style="gap:16rpx">
-          <text class="ant-link {{adminLoading ? 'is-disabled' : ''}}" bindtap="refreshAdminData">{{adminLoading ? '刷新中' : '刷新'}}</text>
-          <text class="ant-tag ant-tag-success">无需授权</text>
-        </view>
+        <view class="card-title">实时看板</view>
+        <text class="ant-tag ant-tag-success">20 秒自动刷新</text>
       </view>
 
       <!-- 领克账号凭据统计（不含未配置人员） -->
@@ -47,17 +70,8 @@
         <view class="cred-stat-note">仅统计已配置领克账号的用户，不含未配置人员</view>
       </view>
 
-      <!-- 一键删除未配置用户：删除后该微信用户下次注册仍照常获得 7 天免费试用 -->
-      <view class="unconfigured-bar">
-        <view class="unconfigured-info">
-          <text class="unconfigured-title">未配置领克账号：{{unconfiguredCount}} 人</text>
-          <text class="unconfigured-note">一键清理后，该微信用户下次进入仍可重新获得免费试用天数</text>
-        </view>
-        <button class="btn btn-default btn-xs unconfigured-btn" bindtap="openUnconfiguredModal" disabled="{{!(unconfiguredCount > 0)}}">一键删除未配置</button>
-      </view>
-
       <!-- 实时看板：凭据有效人员完成定时任务 + 合集邮件数据 -->
-      <view class="board" wx:if="{{board}}">
+      <view class="board" wx:if="{{board}}" id="mailBoard">
         <view class="board-head">
           <view>
             <view class="board-title">实时任务与邮件看板</view>
@@ -111,51 +125,64 @@
           </view>
         </block>
         <view class="board-empty" wx:else>今天与昨天暂无合集发信记录</view>
-        <view class="board-note">「邮件内」为该封邮件发出时的任务结果；「当前」为当日实时完成情况（含手动执行）。任务完成仅统计凭据有效人员；邮件数据仅统计已配置接收邮箱的用户。每 20 秒自动刷新，也可下拉或点右上角刷新。</view>
-      </view>
-
-      <!-- 错误日志看板：今天 + 昨天两天，与上方看板共用同一刷新 -->
-      <view class="board err-board" wx:if="{{errorBoard}}">
-        <view class="board-head">
-          <view>
-            <view class="board-title">错误日志看板</view>
-            <view class="board-sub">{{errorBoard.yesterday}} 与 {{errorBoard.today}} · 共 {{errorBoard.total}} 条（今天 {{errorBoard.countToday}} / 昨天 {{errorBoard.countYesterday}}）</view>
-          </view>
-          <text class="ant-link err-copy" bindtap="copyErrorLogs">复制</text>
+        <view class="board-note-fold" bindtap="toggleBoardNote" role="button" aria-expanded="{{boardNoteExpanded}}">
+          <text>口径说明</text><text>{{boardNoteExpanded ? '收起' : '展开'}}</text>
         </view>
-        <block wx:if="{{errorBoard.logs.length > 0}}">
-          <scroll-view class="err-log-scroll" scroll-y="true" enhanced="true" show-scrollbar="true">
-            <view class="err-log" wx:for="{{pageErrorRows}}" wx:key="index">
-              <view class="err-log-head">
-                <text class="err-log-time">{{item.timeText}}</text>
-                <text class="err-log-tag">{{item.tag}}</text>
-              </view>
-              <view class="err-log-text">{{item.text}}</view>
-            </view>
-          </scroll-view>
-          <view class="auth-pager board-pager" wx:if="{{errorPages > 1}}">
-            <button class="btn btn-default btn-xs" bindtap="prevErrorPage" disabled="{{errorPage <= 1}}">上一页</button>
-            <text class="auth-pager-info">{{errorPage}} / {{errorPages}}</text>
-            <button class="btn btn-default btn-xs" bindtap="nextErrorPage" disabled="{{errorPage >= errorPages}}">下一页</button>
+        <view class="board-note" wx:if="{{boardNoteExpanded}}">「邮件内」为该封邮件发出时的任务结果；「当前」为当日实时完成情况（含手动执行）。任务完成仅统计凭据有效人员；邮件数据仅统计已配置接收邮箱的用户。每 20 秒自动刷新，也可下拉或点顶部刷新。</view>
+      </view>
+
+      <!-- 错误日志看板：默认折叠，标题显示条数；今天 + 昨天，与上方看板共用刷新 -->
+      <view class="board err-board" wx:if="{{errorBoard}}" id="errorBoard">
+        <view class="board-head">
+          <view class="err-board-title-wrap" bindtap="toggleErrorBoard" role="button" aria-expanded="{{errorExpanded}}">
+            <view class="board-title">错误日志看板<text class="err-badge" wx:if="{{errorBoard.total > 0}}">{{errorBoard.total}}</text></view>
+            <view class="board-sub">{{errorBoard.yesterday}} 与 {{errorBoard.today}} · 共 {{errorBoard.total}} 条（今天 {{errorBoard.countToday}} / 昨天 {{errorBoard.countYesterday}}）· {{errorExpanded ? '收起' : '展开'}}</view>
           </view>
+          <text class="ant-link err-copy" wx:if="{{errorExpanded && errorBoard.logs.length > 0}}" bindtap="copyErrorLogs">复制</text>
+        </view>
+        <block wx:if="{{errorExpanded}}">
+          <block wx:if="{{errorBoard.logs.length > 0}}">
+            <scroll-view class="err-log-scroll" scroll-y="true" enhanced="true" show-scrollbar="true">
+              <view class="err-log" wx:for="{{pageErrorRows}}" wx:key="index">
+                <view class="err-log-head">
+                  <text class="err-log-time">{{item.timeText}}</text>
+                  <text class="err-log-tag">{{item.tag}}</text>
+                </view>
+                <view class="err-log-text">{{item.text}}</view>
+              </view>
+            </scroll-view>
+            <view class="auth-pager board-pager" wx:if="{{errorPages > 1}}">
+              <button class="btn btn-default btn-xs" bindtap="prevErrorPage" disabled="{{errorPage <= 1}}">上一页</button>
+              <text class="auth-pager-info">{{errorPage}} / {{errorPages}}</text>
+              <button class="btn btn-default btn-xs" bindtap="nextErrorPage" disabled="{{errorPage >= errorPages}}">下一页</button>
+            </view>
+          </block>
+          <view class="board-empty" wx:else>今天与昨天暂无错误日志</view>
+          <view class="board-note">显示云函数今天与昨天两自然日（北京时间）的错误日志，可在滑块内滑动查看或点「复制」复制全部；与上方实时任务与邮件看板共用刷新。</view>
         </block>
-        <view class="board-empty" wx:else>今天与昨天暂无错误日志</view>
-        <view class="board-note">显示云函数今天与昨天两自然日（北京时间）的错误日志，可在滑块内滑动查看或点「复制」复制全部；与上方实时任务与邮件看板共用刷新。</view>
       </view>
 
-      <view class="ant-segmented">
-        <view class="ant-segmented-item {{adminTab === 'users' ? 'active' : ''}}" data-tab="users" bindtap="switchAdminTab">授权用户</view>
-        <view class="ant-segmented-item {{adminTab === 'logs' ? 'active' : ''}}" data-tab="logs" bindtap="switchAdminTab">授权记录</view>
+      <!-- 低频高危操作收进「更多操作」 -->
+      <view class="more-block">
+        <view class="more-head" bindtap="toggleMore" role="button" aria-expanded="{{moreExpanded}}">
+          <text>更多操作</text><text>{{moreExpanded ? '收起' : '展开'}}</text>
+        </view>
+        <view wx:if="{{moreExpanded}}" class="unconfigured-bar">
+          <view class="unconfigured-info">
+            <text class="unconfigured-title">未配置领克账号：{{unconfiguredCount}} 人</text>
+            <text class="unconfigured-note">一键清理后，该微信用户下次进入仍可重新获得免费试用天数</text>
+          </view>
+          <button class="btn btn-default btn-xs unconfigured-btn" bindtap="openUnconfiguredModal" disabled="{{!(unconfiguredCount > 0)}}">一键删除未配置</button>
+        </view>
       </view>
+    </view>
 
-      <!-- 搜索：手机号后四位，同时过滤授权用户与授权记录 -->
-      <view class="auth-search">
-        <input class="input" value="{{authSearch}}" bindinput="onAuthSearchInput" placeholder="输入手机号后四位，定位用户与记录" />
-        <text wx:if="{{authSearch}}" class="ant-link" bindtap="clearAuthSearch">清除</text>
-      </view>
-
-      <!-- 用户列表（折叠 + 每页 10 条） -->
-      <view wx:if="{{adminTab === 'users'}}">
+    <!-- ==================== 授权用户 Tab ==================== -->
+    <view wx:elif="{{adminTab === 'users'}}" id="userSection">
+      <view class="card">
+        <view class="pending-strip-card" wx:if="{{pendingApprovalCount > 0}}">
+          待批准申请 {{pendingApprovalCount}} 人，已置顶显示
+        </view>
         <view class="auth-count">共 {{authTotal}} 位用户 · 第 {{authPage}}/{{authPages}} 页</view>
         <view class="empty" wx:if="{{adminLoading}}">加载中…</view>
         <view class="empty" wx:elif="{{authTotal === 0}}">{{authSearch ? '没有匹配的用户' : '暂无用户申请或授权记录'}}</view>
@@ -164,7 +191,7 @@
             <view class="row-between">
               <view class="auth-user-title">{{item.mobile || '未配置账号'}}</view>
               <view class="row" style="gap:10rpx">
-                <text class="ant-tag cred-tag {{item.credStatus === 'valid' ? 'cred-tag-ok' : (item.credStatus === 'invalid' ? 'cred-tag-bad' : 'cred-tag-none')}}">{{item.credStatus === 'valid' ? '凭据有效' : (item.credStatus === 'invalid' ? '凭据无效' : '未配置')}}</text>
+                <text class="ant-tag tag-pending" wx:if="{{item.requestDays > 0}}">待批准</text>
                 <text class="ant-tag {{item.active ? (item.onFreeTrial ? '' : 'ant-tag-success') : 'ant-tag-error'}}">{{item.statusText}}</text>
                 <text class="auth-caret">{{item.expanded ? '收起' : '展开'}}</text>
               </view>
@@ -178,12 +205,19 @@
             </view>
           </view>
           <view class="auth-user-detail" wx:if="{{item.expanded}}">
+            <view class="auth-user-cred">
+              <text class="ant-tag cred-tag {{item.credStatus === 'valid' ? 'cred-tag-ok' : (item.credStatus === 'invalid' ? 'cred-tag-bad' : 'cred-tag-none')}}">{{item.credStatus === 'valid' ? '凭据有效' : (item.credStatus === 'invalid' ? '凭据无效' : '未配置')}}</text>
+            </view>
             <view class="auth-actions">
-              <button class="btn btn-default btn-xs" wx:if="{{item.requestDays > 0}}" data-kind="approve" data-target="{{item.uid}}" bindtap="doGrant">批准</button>
-              <button class="btn btn-default btn-xs" data-kind="set" data-target="{{item.uid}}" data-label="{{item.mobile}}" bindtap="openDayModal">改天数</button>
-              <button class="btn btn-default btn-xs" data-kind="reauthorize" data-target="{{item.uid}}" data-label="{{item.mobile}}" bindtap="openDayModal">重新授权</button>
-              <button class="btn btn-default btn-xs danger" data-kind="cancel" data-target="{{item.uid}}" bindtap="doGrant">取消</button>
-              <button class="btn btn-default btn-xs danger" data-target="{{item.uid}}" data-label="{{item.mobile || '未配置账号'}}" bindtap="openDeleteModal">注销</button>
+              <view class="auth-actions-row">
+                <button class="btn btn-default btn-xs" wx:if="{{item.requestDays > 0}}" data-kind="approve" data-target="{{item.uid}}" bindtap="doGrant">批准</button>
+                <button class="btn btn-default btn-xs" data-kind="set" data-target="{{item.uid}}" data-label="{{item.mobile}}" bindtap="openDayModal">改天数</button>
+                <button class="btn btn-default btn-xs" data-kind="reauthorize" data-target="{{item.uid}}" data-label="{{item.mobile}}" bindtap="openDayModal">重新授权</button>
+              </view>
+              <view class="auth-actions-row auth-actions-danger">
+                <button class="btn btn-default btn-xs danger" data-kind="cancel" data-target="{{item.uid}}" bindtap="doGrant">取消</button>
+                <button class="btn btn-default btn-xs danger" data-target="{{item.uid}}" data-label="{{item.mobile || '未配置账号'}}" bindtap="openDeleteModal">注销</button>
+              </view>
             </view>
           </view>
         </view>
@@ -193,9 +227,11 @@
           <button class="btn btn-default btn-xs" bindtap="nextAuthPage" disabled="{{authPage >= authPages}}">下一页</button>
         </view>
       </view>
+    </view>
 
-      <!-- 授权记录：按「用户申请授权 / 系统分配授权」分类，均支持后四位搜索 + 每页 10 条分页 -->
-      <view wx:else>
+    <!-- ==================== 授权记录 Tab ==================== -->
+    <view wx:elif="{{adminTab === 'logs'}}" id="logSection">
+      <view class="card">
         <view class="ant-segmented auth-log-tabs">
           <view class="ant-segmented-item {{logCategory === 'request' ? 'active' : ''}}" data-cat="request" bindtap="switchLogCategory">用户申请授权</view>
           <view class="ant-segmented-item {{logCategory === 'system' ? 'active' : ''}}" data-cat="system" bindtap="switchLogCategory">系统分配授权</view>
@@ -221,15 +257,20 @@
           <button class="btn btn-default btn-xs" bindtap="nextLogPage" disabled="{{logPage >= logPages}}">下一页</button>
         </view>
       </view>
+    </view>
 
-      <!-- 广告位配置 -->
-      <view class="auth-adcfg">
-        <view class="label">激励视频广告位 ID</view>
-        <input class="input" value="{{adUnitInput}}" bindinput="onAdUnitInput" placeholder="在公众平台「流量主-广告位」创建后填写 adunit-xxx" />
-        <view class="btn-row">
-          <button class="btn btn-default btn-block" bindtap="saveAdUnit" loading="{{savingAdUnit}}">保存广告位 ID</button>
+    <!-- ==================== 系统设置 Tab ==================== -->
+    <view wx:else>
+      <view class="card">
+        <view class="card-title">广告位配置</view>
+        <view class="auth-adcfg">
+          <view class="label">激励视频广告位 ID</view>
+          <input class="input" value="{{adUnitInput}}" bindinput="onAdUnitInput" placeholder="在公众平台「流量主-广告位」创建后填写 adunit-xxx" />
+          <view class="btn-row">
+            <button class="btn btn-default btn-block" bindtap="saveAdUnit" loading="{{savingAdUnit}}">保存广告位 ID</button>
+          </view>
+          <view class="hint">用户完整观看广告后授权 +3 天，每天最多 5 次（超出不再增加），可累加。未配置时用户只能走「申请授权」。</view>
         </view>
-        <view class="hint">用户完整观看广告后授权 +3 天，每天最多 5 次（超出不再增加），可累加。未配置时用户只能走「申请授权」。</view>
       </view>
     </view>
   </block>

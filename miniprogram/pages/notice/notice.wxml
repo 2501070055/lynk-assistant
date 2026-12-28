@@ -17,7 +17,7 @@
     <view class="ant-empty-icon"></view>
     <view class="card-title">请先完成微信登录</view>
     <view class="card-sub" style="text-align:center">登录后即可设置接收邮箱</view>
-    <button class="btn btn-primary btn-block" style="margin-top:28rpx" bindtap="goMine">前往「我的」登录</button>
+    <button class="btn btn-primary btn-block" style="margin-top:28rpx" bindtap="quickLogin">微信登录</button>
   </view>
 
   <block wx:if="{{logged}}">
@@ -26,6 +26,10 @@
       <view class="card-sub">任务报告与合集邮件发送至此邮箱</view>
       <input class="input" type="text" placeholder="例如 yourname@qq.com"
              value="{{notifyEmail}}" data-field="notifyEmail" bindinput="onInput" />
+      <view class="btn-row" style="margin-top:20rpx">
+        <button class="btn btn-primary" bindtap="save" disabled="{{saving}}">{{saving ? '保存中' : (isAdmin ? '保存邮箱配置' : '保存接收邮箱')}}</button>
+        <button class="btn btn-default" bindtap="testMail" disabled="{{!mailConfigured}}">发送测试邮件</button>
+      </view>
     </view>
 
     <!-- 发件邮箱配置默认折叠；上方接收邮箱始终展开 -->
@@ -65,13 +69,6 @@
       </view>
     </view>
 
-    <view class="card">
-      <view class="btn-row">
-        <button class="btn btn-primary" bindtap="save" disabled="{{saving}}">{{saving ? '保存中' : (isAdmin ? '保存邮箱配置' : '保存接收邮箱')}}</button>
-        <button class="btn btn-default" bindtap="testMail" disabled="{{!mailConfigured}}">发送测试邮件</button>
-      </view>
-    </view>
-
     <!-- 定时任务合集监听：定时任务不单独发邮件，统一汇总成一封 -->
     <view class="card">
       <view class="row-between ant-card-head">
@@ -95,19 +92,11 @@
           <view class="task-row-title">签到信息</view>
           <view class="ui-switch-hit" bindtap="toggleBatchInclude" data-key="sign" role="switch" aria-checked="{{batchMailInclude.sign}}"><view class="ui-switch {{batchMailInclude.sign ? 'on' : ''}}"><view class="ui-switch-knob"></view></view></view>
         </view>
-        <view class="token-check-time">
-          <text class="token-check-time-label">执行时间</text>
-          <view class="token-check-time-value">{{scheduleTime}}</view>
-        </view>
       </view>
       <view class="task-row">
         <view class="task-row-head">
           <view class="task-row-title">分享信息</view>
           <view class="ui-switch-hit" bindtap="toggleBatchInclude" data-key="share" role="switch" aria-checked="{{batchMailInclude.share}}"><view class="ui-switch {{batchMailInclude.share ? 'on' : ''}}"><view class="ui-switch-knob"></view></view></view>
-        </view>
-        <view class="token-check-time">
-          <text class="token-check-time-label">执行时间</text>
-          <view class="token-check-time-value">{{shareScheduleTime}}</view>
         </view>
       </view>
       <view class="task-row">
@@ -115,19 +104,11 @@
           <view class="task-row-title">打卡信息</view>
           <view class="ui-switch-hit" bindtap="toggleBatchInclude" data-key="partner" role="switch" aria-checked="{{batchMailInclude.partner}}"><view class="ui-switch {{batchMailInclude.partner ? 'on' : ''}}"><view class="ui-switch-knob"></view></view></view>
         </view>
-        <view class="token-check-time">
-          <text class="token-check-time-label">执行时间</text>
-          <view class="token-check-time-value">{{partnerScheduleTime}}</view>
-        </view>
       </view>
       <view class="task-row">
         <view class="task-row-head">
           <view class="task-row-title">评论信息</view>
           <view class="ui-switch-hit" bindtap="toggleBatchInclude" data-key="comment" role="switch" aria-checked="{{batchMailInclude.comment}}"><view class="ui-switch {{batchMailInclude.comment ? 'on' : ''}}"><view class="ui-switch-knob"></view></view></view>
-        </view>
-        <view class="token-check-time">
-          <text class="token-check-time-label">执行时间</text>
-          <view class="token-check-time-value">{{commentScheduleTime}}</view>
         </view>
       </view>
       <view class="task-row">
@@ -135,19 +116,11 @@
           <view class="task-row-title">补签信息</view>
           <view class="ui-switch-hit" bindtap="toggleBatchInclude" data-key="supplement" role="switch" aria-checked="{{batchMailInclude.supplement}}"><view class="ui-switch {{batchMailInclude.supplement ? 'on' : ''}}"><view class="ui-switch-knob"></view></view></view>
         </view>
-        <view class="token-check-time">
-          <text class="token-check-time-label">执行时间</text>
-          <view class="token-check-time-value">{{supplementScheduleTime}}</view>
-        </view>
       </view>
       <view class="task-row">
         <view class="task-row-head">
           <view class="task-row-title">领券信息</view>
           <view class="ui-switch-hit" bindtap="toggleBatchInclude" data-key="coupon" role="switch" aria-checked="{{batchMailInclude.coupon}}"><view class="ui-switch {{batchMailInclude.coupon ? 'on' : ''}}"><view class="ui-switch-knob"></view></view></view>
-        </view>
-        <view class="token-check-time">
-          <text class="token-check-time-label">执行时间</text>
-          <view class="token-check-time-value">{{couponScheduleTime}}</view>
         </view>
       </view>
       </view>

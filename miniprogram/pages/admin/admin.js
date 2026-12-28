@@ -8,7 +8,12 @@ Page({
   data: {
     ready: false,
     denied: false,
+    // 顶部四 Tab：看板 / 授权用户 / 授权记录 / 系统设置
     adminTab: 'users',
+    pendingApprovalCount: 0,
+    errorExpanded: false,
+    boardNoteExpanded: false,
+    moreExpanded: false,
     authUsers: [],
     pageUsers: [],
     authTotal: 0,
@@ -122,6 +127,25 @@ Page({
     if (this.data.adminLoading) return
     this.loadAdminData(false)
   },
+  // 翻页后滚动到对应区块顶部，避免视口停留在区块中部
+  scrollToBlock: function (selector) {
+    try {
+      if (selector && typeof wx.pageScrollTo === 'function') {
+        wx.pageScrollTo({ selector: selector, duration: 180 })
+      } else if (typeof wx.pageScrollTo === 'function') {
+        wx.pageScrollTo({ scrollTop: 0, duration: 180 })
+      }
+    } catch (e) { /* 部分基础库不支持 selector，忽略滚动 */ }
+  },
+  toggleErrorBoard: function () {
+    this.setData({ errorExpanded: !this.data.errorExpanded })
+  },
+  toggleBoardNote: function () {
+    this.setData({ boardNoteExpanded: !this.data.boardNoteExpanded })
+  },
+  toggleMore: function () {
+    this.setData({ moreExpanded: !this.data.moreExpanded })
+  },
   onPullDownRefresh: function () {
     const self = this
     if (!(app.globalData && app.globalData.logged) || this.data.denied) {
@@ -196,11 +220,13 @@ Page({
     if (this.data.errorPage <= 1) return
     this.setData({ errorPage: this.data.errorPage - 1 })
     this.applyErrorPage()
+    this.scrollToBlock('#errorBoard')
   },
   nextErrorPage: function () {
     if (this.data.errorPage >= this.data.errorPages) return
     this.setData({ errorPage: this.data.errorPage + 1 })
     this.applyErrorPage()
+    this.scrollToBlock('#errorBoard')
   },
   copyErrorLogs: function () {
     const logs = (this.data.errorBoard && this.data.errorBoard.logs) || []
@@ -223,11 +249,13 @@ Page({
     if (this.data.mailPage <= 1) return
     this.setData({ mailPage: this.data.mailPage - 1 })
     this.applyMailPage()
+    this.scrollToBlock('#mailBoard')
   },
   nextMailPage: function () {
     if (this.data.mailPage >= this.data.mailPages) return
     this.setData({ mailPage: this.data.mailPage + 1 })
     this.applyMailPage()
+    this.scrollToBlock('#mailBoard')
   },
   loadCredentialStats: function () {
     const self = this
@@ -242,6 +270,11 @@ Page({
   },
   switchAdminTab: function (e) {
     this.setData({ adminTab: e.currentTarget.dataset.tab })
+    this.scrollToBlock()
+  },
+  goPending: function () {
+    this.setData({ adminTab: 'users' })
+    this.scrollToBlock('#userSection')
   },
   copyNote: function (e) {
     const note = (e && e.currentTarget && e.currentTarget.dataset && e.currentTarget.dataset.note) || ''
@@ -262,8 +295,11 @@ Page({
         u.requestText = u.requestDays > 0 ? ('请求授权 ' + u.requestDays + ' 天') : ''
       })
       const unconfiguredCount = users.filter(function (u) { return u.credStatus === 'unconfigured' }).length
+      const pendingApprovalCount = users.filter(function (u) { return u.requestDays > 0 }).length
+      // 待审申请置顶，管理员进入即可处理
+      users.sort(function (a, b) { return (b.requestDays > 0 ? 1 : 0) - (a.requestDays > 0 ? 1 : 0) })
       self.setData({ authUsers: users, authTotal: (r && r.total) || users.length,
-        unconfiguredCount: unconfiguredCount, adminLoading: false })
+        unconfiguredCount: unconfiguredCount, pendingApprovalCount: pendingApprovalCount, adminLoading: false })
       self.applyAuthPage()
     }).catch(function (e) {
       self.setData({ adminLoading: false })
@@ -332,11 +368,13 @@ Page({
     if (this.data.authPage <= 1) return
     this.setData({ authPage: this.data.authPage - 1 })
     this.applyAuthPage()
+    this.scrollToBlock('#userSection')
   },
   nextAuthPage: function () {
     if (this.data.authPage >= this.data.authPages) return
     this.setData({ authPage: this.data.authPage + 1 })
     this.applyAuthPage()
+    this.scrollToBlock('#userSection')
   },
   switchLogCategory: function (e) {
     const cat = e.currentTarget.dataset.cat || 'request'
@@ -358,11 +396,13 @@ Page({
     if (this.data.logPage <= 1) return
     this.setData({ logPage: this.data.logPage - 1 })
     this.applyLogPage()
+    this.scrollToBlock('#logSection')
   },
   nextLogPage: function () {
     if (this.data.logPage >= this.data.logPages) return
     this.setData({ logPage: this.data.logPage + 1 })
     this.applyLogPage()
+    this.scrollToBlock('#logSection')
   },
   loadAdConfig: function () {
     const self = this

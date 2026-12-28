@@ -1,6 +1,6 @@
 // app.js — Ly-ZR助手
 const ENV_ID = 'your-cloud-env-id'
-const VERSION = '3.2.8'
+const VERSION = '3.2.9'
 const PRIVACY_CONSENT_KEY = 'lynk_privacy_consent_v1'
 // 隐私声明版本：须与《使用声明与隐私说明》最近更新日期、云函数 PRIVACY_POLICY_VERSION 一致
 const PRIVACY_POLICY_VERSION = '2026-12-24'
@@ -87,6 +87,20 @@ App({
         fail: reject
       })
     })
+  },
+
+  // 门禁页一键微信登录：复用隐私同意与登录结果提示
+  quickLogin(scene) {
+    const self = this
+    const proceed = function () {
+      self.login().then(function () {
+        wx.showToast({ title: '微信登录成功', icon: 'success' })
+      }).catch(function (e) {
+        wx.showModal({ title: '登录失败', content: (e && (e.msg || e.message)) || '请确认云开发环境已部署 lynkApi 云函数', showCancel: false })
+      })
+    }
+    if (this.hasPrivacyConsent()) { proceed(); return }
+    this.requestPrivacyConsent(scene || '微信登录与身份识别').then(function (ok) { if (ok) proceed() })
   },
 
   // 登录态变更订阅：各页面 onLoad 注册，登录/退出时立即通知刷新

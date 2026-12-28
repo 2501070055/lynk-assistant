@@ -256,3 +256,46 @@ button.btn.btn-danger { color: var(--danger); border-color: var(--danger-line); 
   font-family: var(--font-num); font-size: 20rpx; color: var(--ink-2);
   line-height: 1.55; margin-top: 6rpx; word-break: break-all; white-space: pre-wrap;
 }
+
+/* ===== 布局改造：吸顶工具条 / 四 Tab / 折叠 / 两行操作 ===== */
+.admin-sticky {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: space-between; gap: 12rpx;
+  background: var(--surface); border: 1rpx solid var(--line);
+  border-radius: var(--r-card); padding: 14rpx 20rpx; margin-bottom: 20rpx;
+  box-sizing: border-box;
+}
+.sticky-left, .sticky-right { display: flex; align-items: center; gap: 12rpx; min-width: 0; }
+.sticky-time { font-size: 20rpx; color: var(--faint); white-space: nowrap; }
+.pending-strip {
+  font-size: 21rpx; color: var(--warning); background: var(--warning-bg);
+  border-radius: 8rpx; padding: 6rpx 12rpx; white-space: nowrap;
+}
+.pending-strip-card {
+  background: var(--warning-bg); color: var(--warning); border-radius: 10rpx;
+  padding: 14rpx 18rpx; font-size: 23rpx; margin-bottom: 12rpx;
+}
+.tag-pending { color: var(--warning); background: var(--warning-bg); border-color: var(--warning-line); flex-shrink: 0; }
+.admin-tabs .ant-segmented-item { font-size: 24rpx; padding: 16rpx 4rpx; }
+.auth-search {
+  position: sticky; top: 88rpx; z-index: 15;
+  background: var(--surface); border: 1rpx solid var(--line);
+  border-radius: var(--r-ctrl); padding: 12rpx 16rpx; margin-bottom: 20rpx;
+}
+.board-note-fold, .more-head {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 21rpx; color: var(--brand);
+  border-top: 1rpx solid var(--line); margin-top: 16rpx; padding-top: 14rpx;
+}
+.more-block { margin-top: 16rpx; }
+.more-block .unconfigured-bar { margin-bottom: 0; margin-top: 14rpx; }
+.err-board-title-wrap { display: flex; flex-direction: column; }
+.err-badge {
+  display: inline-block; margin-left: 10rpx; padding: 0 10rpx;
+  font-family: var(--font-num); font-size: 18rpx; font-weight: 600;
+  color: var(--danger); background: var(--danger-bg); border-radius: var(--r-pill);
+}
+.auth-user-cred { margin-top: 10rpx; }
+.auth-actions-row { display: flex; gap: 12rpx; width: 100%; box-sizing: border-box; }
+.auth-actions-danger { margin-top: 12rpx; }
+.auth-adcfg { margin-top: 0; padding-top: 0; border-top: none; }

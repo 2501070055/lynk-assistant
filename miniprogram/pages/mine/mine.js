@@ -11,7 +11,7 @@ Page({
     logged: false,
     splashShow: false,
     openidMask: '',
-    version: '3.2.8',
+    version: '3.2.9',
     logging: false,
 
     // ===== 授权（普通用户）=====
@@ -23,6 +23,7 @@ Page({
     requestDays: 30,
     requestNote: '',
     submitting: false,
+    authDetailExpanded: false,
 
     // ===== 弹窗 =====
     showRequest: false,
@@ -32,6 +33,10 @@ Page({
 
     // 是否已就个人信息处理给出同意（声明入口与独立声明页共用）
     consentGiven: false
+  },
+
+  toggleAuthDetail: function () {
+    this.setData({ authDetailExpanded: !this.data.authDetailExpanded })
   },
 
   goAdmin: function () {
@@ -50,7 +55,7 @@ Page({
     const self = this
     this.setData({
       logged: !!(app.globalData && app.globalData.logged),
-      version: (app.globalData && app.globalData.version) || '3.2.8',
+      version: (app.globalData && app.globalData.version) || '3.2.9',
       openidMask: this.maskOpenid(app.globalData && app.globalData.openid),
       consentGiven: app.hasPrivacyConsent()
     })

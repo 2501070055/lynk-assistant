@@ -63,6 +63,7 @@ Page({
     this.setData({ sections: fmt.buildHistorySections(this._raw, exp) })
   },
 
+  quickLogin: function () { app.quickLogin('微信登录与身份识别') },
   goHome: function () {
     wx.switchTab({ url: '/pages/index/index' })
   }

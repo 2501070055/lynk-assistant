@@ -13,7 +13,7 @@
     <view class="ant-empty-icon"></view>
     <view class="card-title">请先完成微信登录</view>
     <view class="card-sub" style="text-align:center">登录后即可查看各项任务历史记录</view>
-    <button class="btn btn-primary btn-block" style="margin-top:28rpx" bindtap="goHome">返回控制台</button>
+    <button class="btn btn-primary btn-block" style="margin-top:28rpx" bindtap="quickLogin">微信登录</button>
   </view>
 
   <block wx:else>

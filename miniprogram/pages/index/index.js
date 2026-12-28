@@ -134,9 +134,11 @@ Page({
     notice: { content: '', canEdit: false, updatedAt: 0 },
     noticeEditing: false,
     noticeDraft: '',
-    // 卡片折叠：每日任务默认展开，定时任务默认折叠
+    // 卡片折叠：每日任务默认展开，定时任务与公告默认折叠
     dailyTasksExpanded: true,
     scheduleTasksExpanded: false,
+    noticeExpanded: false,
+    pendingExpanded: false,
     // 授权不足 3 天提醒 / 邮箱配置提示
     authLow: false,
     authLowDays: 0,
@@ -352,7 +354,7 @@ Page({
   editNotice: function () {
     const n = this.data.notice || {}
     if (!n.canEdit) return
-    this.setData({ noticeEditing: true, noticeDraft: n.content || '' })
+    this.setData({ noticeEditing: true, noticeExpanded: true, noticeDraft: n.content || '' })
   },
   onNoticeInput: function (e) {
     this.setData({ noticeDraft: e.detail.value })
@@ -382,6 +384,12 @@ Page({
   },
   toggleScheduleTasksFold: function () {
     this.setData({ scheduleTasksExpanded: !this.data.scheduleTasksExpanded })
+  },
+  toggleNoticeFold: function () {
+    this.setData({ noticeExpanded: !this.data.noticeExpanded })
+  },
+  togglePending: function () {
+    this.setData({ pendingExpanded: !this.data.pendingExpanded })
   },
 
   // 月度签到日历（融合补签：已签 / 漏签可补 / 今日 / 未来 / 已补签）
@@ -740,5 +748,6 @@ Page({
   },
 
   goConfig: function () { wx.switchTab({ url: '/pages/config/config' }) },
+  quickLogin: function () { app.quickLogin('微信登录与身份识别') },
   goMine: function () { wx.switchTab({ url: '/pages/mine/mine' }) }
 })

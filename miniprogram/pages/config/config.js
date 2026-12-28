@@ -60,7 +60,10 @@ Page({
     harBoxEditing: false,
     harBox1Draft: '',
     harBox2Draft: '',
-    harBoxSaving: false
+    harBoxSaving: false,
+    // 布局折叠：滑块操作说明、导入说明默认收起
+    smsGuideExpanded: false,
+    harBoxesExpanded: false
   },
 
   onLoad: function () {
@@ -718,5 +721,13 @@ Page({
       data: text,
       success: function () { wx.showToast({ title: '已复制', icon: 'success' }) }
     })
-  }
+  },
+
+  toggleSmsGuide: function () {
+    this.setData({ smsGuideExpanded: !this.data.smsGuideExpanded })
+  },
+  toggleHarBoxes: function () {
+    this.setData({ harBoxesExpanded: !this.data.harBoxesExpanded })
+  },
+  quickLogin: function () { app.quickLogin('微信登录与身份识别') }
 })

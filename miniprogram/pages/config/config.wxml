@@ -16,8 +16,8 @@
   <view wx:if="{{!logged}}" class="card offset-l ant-empty-login">
     <view class="ant-empty-icon"></view>
     <view class="card-title">请先完成微信登录</view>
-    <view class="card-sub" style="text-align:center">配置数据仅对你的微信身份可见，登录后即可开始</view>
-    <button class="btn btn-primary btn-block" style="margin-top:28rpx" bindtap="goMine">前往「我的」登录</button>
+    <view class="card-sub" style="text-align:center">登录后即可配置领克账号</view>
+    <button class="btn btn-primary btn-block" style="margin-top:28rpx" bindtap="quickLogin">微信登录</button>
   </view>
 
   <block wx:if="{{logged}}">
@@ -40,32 +40,25 @@
       <view class="ant-kv" wx:if="{{tokenExpireDisplay}}"><text class="ant-kv-k">访问令牌到期</text><text class="ant-kv-v">{{tokenExpireDisplay}}</text></view>
     </view>
 
-    <!-- 电脑软件同步绑定入口：按微信身份接收脱敏凭据 -->
-    <view class="card">
-      <view class="row-between">
-        <view>
-          <view class="card-title">电脑软件同步绑定</view>
-          <view class="card-sub">输入电脑软件生成的绑定码，按当前微信身份接收凭据</view>
-        </view>
-        <button class="btn btn-default" bindtap="goBind">去绑定</button>
-      </view>
-    </view>
-
     <!-- 方式切换 -->
     <view class="ant-segmented">
       <view class="ant-segmented-item {{loginMode === 'sms' ? 'active' : ''}}" data-mode="sms" bindtap="switchMode">手机号 + 验证码</view>
       <view class="ant-segmented-item {{loginMode === 'har' ? 'active' : ''}}" data-mode="har" bindtap="switchMode">导入登录凭据</view>
     </view>
 
-    <!-- ================= 方式①：手机号 + 验证码 ================= -->
+    <!-- ================= 方式①：手机号 + 验证码（三步合一卡） ================= -->
     <block wx:if="{{loginMode === 'sms'}}">
       <view class="card">
-        <view class="card-title">① 手机号与安全验证</view>
-        <view class="card-sub">填写领克账号手机号，完成滑块后才能发送短信</view>
+        <view class="card-title">手机号 + 验证码登录</view>
+
+        <view class="card-sub step-label">① 手机号与安全验证</view>
         <input class="input" type="number" maxlength="11" placeholder="领克账号手机号（11 位）"
                value="{{mobile}}" bindinput="onMobile" disabled="{{busy}}" />
-        <button class="btn btn-primary btn-block" style="margin-top:24rpx" bindtap="startCaptcha" disabled="{{busy || mobile.length < 11}}">{{busy ? '处理中…' : '获取安全验证（滑块）'}}</button>
-        <view class="hint">个人主体小程序不能内嵌验证页。点上方按钮后链接会复制到剪贴板，用手机浏览器打开完成滑块，成功后结果自动复制，回到本页点「粘贴滑块结果」。</view>
+        <button class="btn btn-primary btn-block" style="margin-top:20rpx" bindtap="startCaptcha" disabled="{{busy || mobile.length < 11}}">{{busy ? '处理中…' : '获取安全验证（滑块）'}}</button>
+        <view class="fold-guide-head" bindtap="toggleSmsGuide" role="button" aria-expanded="{{smsGuideExpanded}}">
+          <text>{{smsGuideExpanded ? '收起滑块操作说明' : '查看滑块操作说明'}}</text>
+        </view>
+        <view wx:if="{{smsGuideExpanded}}" class="hint">个人主体小程序不能内嵌验证页。点上方按钮后链接会复制到剪贴板，用手机浏览器打开完成滑块，成功后结果自动复制，回到本页点「粘贴滑块结果」。</view>
 
         <view class="btn-row" wx:if="{{captchaUrl}}">
           <button class="btn btn-default" bindtap="copyCaptchaLink">复制验证链接</button>
@@ -78,24 +71,20 @@
           <button class="btn btn-default" bindtap="pasteGeetest">粘贴滑块结果</button>
           <button class="btn btn-default" bindtap="clearGeetest">清空结果</button>
         </view>
-        <textarea class="input" style="height:280rpx" placeholder="滑块成功后回填的验证结果 JSON"
+        <textarea class="input" style="height:240rpx" placeholder="滑块成功后回填的验证结果 JSON"
                   value="{{geetestText}}" bindinput="onGeetest" maxlength="-1"
                   show-confirm-bar="{{false}}" cursor-spacing="20" />
         <view wx:if="{{geetestText}}" class="hint">已填入验证结果 {{geetestCharCount}} 字符</view>
-      </view>
 
-      <view class="card">
-        <view class="card-title">② 发送短信验证码</view>
+        <view class="ant-divider">② 发送短信验证码</view>
         <view class="card-sub">滑块通过后发到手机，需先完成上方滑块</view>
         <button class="btn btn-default btn-block" bindtap="sendSms" disabled="{{busy || !geetestText || mobile.length < 11}}">{{smsSending ? '发送中…' : (smsSent ? '重新发送验证码' : '发送验证码')}}</button>
         <view wx:if="{{smsSent}}" class="ant-alert ant-alert-success">验证码已发送至 {{mobileMask}}，请注意查收</view>
-      </view>
 
-      <view class="card">
-        <view class="card-title">③ 输入验证码并登录</view>
+        <view class="ant-divider">③ 输入验证码并登录</view>
         <input class="input" type="number" maxlength="8" placeholder="短信里的 6 位验证码"
                value="{{code}}" bindinput="onCode" disabled="{{busy}}" />
-        <button class="btn btn-primary btn-block" style="margin-top:24rpx" bindtap="login" disabled="{{busy || !code || !smsSent}}">{{logging ? '登录中…' : '登录并保存凭据'}}</button>
+        <button class="btn btn-primary btn-block" style="margin-top:20rpx" bindtap="login" disabled="{{busy || !code || !smsSent}}">{{logging ? '登录中…' : '登录并保存凭据'}}</button>
       </view>
     </block>
 
@@ -105,38 +94,6 @@
         <view class="card-title">导入登录凭据（APP / 小程序）</view>
         <view class="card-sub">APP / 小程序 HAR，或直接粘贴 token；自动识别并续期</view>
 
-        <!-- 管理员可编辑的两个全局展示框（所有人可见，第二框支持点击复制） -->
-        <view class="har-boxes">
-          <view class="row-between">
-            <view class="har-boxes-title">导入说明</view>
-            <text wx:if="{{harBoxes.canEdit && !harBoxEditing}}" class="ant-link" bindtap="editHarBoxes">编辑</text>
-          </view>
-          <block wx:if="{{harBoxEditing}}">
-            <textarea class="input har-box-input" placeholder="第一个框内容（所有人可见）" maxlength="2000"
-                      value="{{harBox1Draft}}" bindinput="onHarBox1Input"
-                      show-confirm-bar="{{false}}" cursor-spacing="20" />
-            <textarea class="input har-box-input" placeholder="第二个框内容（所有人可见，支持点击复制）" maxlength="2000"
-                      value="{{harBox2Draft}}" bindinput="onHarBox2Input"
-                      show-confirm-bar="{{false}}" cursor-spacing="20" />
-            <view class="btn-row">
-              <button class="btn btn-primary" bindtap="saveHarBoxes" loading="{{harBoxSaving}}">保存</button>
-              <button class="btn btn-default" bindtap="cancelHarBoxes">取消</button>
-            </view>
-          </block>
-          <block wx:else>
-            <view wx:if="{{harBoxes.box1}}" class="har-box">{{harBoxes.box1}}</view>
-            <view wx:else class="har-box har-box-empty">暂无内容</view>
-            <view wx:if="{{harBoxes.box2}}" class="har-box har-box-copy" bindtap="copyHarBox2">
-              <text class="har-box-text">{{harBoxes.box2}}</text>
-              <text class="har-box-copy-tip">点击复制</text>
-            </view>
-            <view wx:else class="har-box har-box-empty">暂无内容</view>
-          </block>
-        </view>
-
-        <view class="ant-alert ant-alert-info config-tip">
-          支持 APP / 小程序登录 HAR 或直接粘贴 token。每次执行前先探测签发形态：带 bearer 按 APP 路径，裸 token 按小程序路径；失效时用 refreshToken 自动续期并按新形态继续。
-        </view>
         <button class="btn btn-default btn-block btn-wrap" style="margin-top:20rpx" bindtap="chooseHarFile"><text class="btn-wrap-text">选择 HAR 文件（从聊天导入）</text></button>
         <view class="ant-divider">或粘贴 HAR 文本</view>
         <textarea class="input" style="height:240rpx" placeholder="也可直接粘贴 HAR 的 JSON 文本"
@@ -146,6 +103,43 @@
         <view class="btn-row">
           <button class="btn btn-primary" bindtap="parseHar" disabled="{{harParsing || !harText}}">{{harParsing ? '解析中…' : '解析 HAR'}}</button>
           <button class="btn btn-default" bindtap="clearHar" disabled="{{!harText}}">清空</button>
+        </view>
+
+        <!-- 导入说明默认折叠（管理员可编辑的两个全局展示框，所有人可见，第二框支持点击复制） -->
+        <view class="har-boxes" style="margin-top:24rpx">
+          <view class="sub-fold-head" bindtap="toggleHarBoxes" role="button" aria-expanded="{{harBoxesExpanded}}">
+            <view class="sub-fold-label">导入说明</view>
+            <view class="fold-arrow {{harBoxesExpanded ? 'open' : ''}}"></view>
+          </view>
+          <view wx:if="{{harBoxesExpanded}}" class="fold-body">
+            <view class="row-between">
+              <text wx:if="{{harBoxes.canEdit && !harBoxEditing}}" class="ant-link" bindtap="editHarBoxes">编辑</text>
+            </view>
+            <block wx:if="{{harBoxEditing}}">
+              <textarea class="input har-box-input" placeholder="第一个框内容（所有人可见）" maxlength="2000"
+                        value="{{harBox1Draft}}" bindinput="onHarBox1Input"
+                        show-confirm-bar="{{false}}" cursor-spacing="20" />
+              <textarea class="input har-box-input" placeholder="第二个框内容（所有人可见，支持点击复制）" maxlength="2000"
+                        value="{{harBox2Draft}}" bindinput="onHarBox2Input"
+                        show-confirm-bar="{{false}}" cursor-spacing="20" />
+              <view class="btn-row">
+                <button class="btn btn-primary" bindtap="saveHarBoxes" loading="{{harBoxSaving}}">保存</button>
+                <button class="btn btn-default" bindtap="cancelHarBoxes">取消</button>
+              </view>
+            </block>
+            <block wx:else>
+              <view wx:if="{{harBoxes.box1}}" class="har-box">{{harBoxes.box1}}</view>
+              <view wx:else class="har-box har-box-empty">暂无内容</view>
+              <view wx:if="{{harBoxes.box2}}" class="har-box har-box-copy" bindtap="copyHarBox2">
+                <text class="har-box-text">{{harBoxes.box2}}</text>
+                <text class="har-box-copy-tip">点击复制</text>
+              </view>
+              <view wx:else class="har-box har-box-empty">暂无内容</view>
+            </block>
+            <view class="ant-alert ant-alert-info config-tip">
+              支持 APP / 小程序登录 HAR 或直接粘贴 token。每次执行前先探测签发形态：带 bearer 按 APP 路径，裸 token 按小程序路径；失效时用 refreshToken 自动续期并按新形态继续。
+            </view>
+          </view>
         </view>
       </view>
 
@@ -169,6 +163,17 @@
         <button class="btn btn-primary btn-block" style="margin-top:24rpx" bindtap="importHar" disabled="{{harImporting || !harPreview.valid}}">{{harImporting ? '覆盖中…' : '手动覆盖现有凭据'}}</button>
       </view>
     </block>
+
+    <!-- 电脑软件同步绑定入口（低频，置于登录方式之后） -->
+    <view class="card">
+      <view class="row-between">
+        <view>
+          <view class="card-title">电脑软件同步绑定</view>
+          <view class="card-sub">输入电脑软件生成的绑定码，按当前微信身份接收凭据</view>
+        </view>
+        <button class="btn btn-default" bindtap="goBind">去绑定</button>
+      </view>
+    </view>
 
     <view class="card">
       <button class="btn btn-default btn-block" bindtap="goConsole" disabled="{{!configured}}">去控制台</button>

@@ -40,8 +40,14 @@
       <text class="auth-remain-label">剩余可用</text>
     </view>
     <view class="auth-expire" wx:if="{{auth && auth.expireAt}}">有效期至 {{auth.expireAtText}}</view>
-    <view class="auth-expire" wx:if="{{auth && !isAdmin}}">免费 {{auth.freeDays}} 天 + 管理员授权 {{auth.grantedDays}} 天 + 看广告 {{auth.adDays}} 天（免费与广告天数永久保留）</view>
     <view class="hint">{{authHint}}</view>
+    <view class="fold-guide-head" wx:if="{{auth && !isAdmin}}" bindtap="toggleAuthDetail" role="button" aria-expanded="{{authDetailExpanded}}">
+      <text>{{authDetailExpanded ? '收起天数构成与授权范围' : '查看天数构成与授权范围'}}</text>
+    </view>
+    <block wx:if="{{authDetailExpanded}}">
+      <view class="auth-expire" wx:if="{{auth && !isAdmin}}">免费 {{auth.freeDays}} 天 + 管理员授权 {{auth.grantedDays}} 天 + 看广告 {{auth.adDays}} 天（免费与广告天数永久保留）</view>
+      <view class="hint">授权范围：每日任务（签到 / 分享 / 打卡 / 评论 / 一键补签 / 领券中心）与定时任务（含定时签到、分享、打卡、评论、补签、领券）。没有授权时以上任务均不可使用。</view>
+    </block>
 
     <!-- 广告次数提醒：每天最多 5 次，每次 +3 天 -->
     <view class="ant-alert ant-alert-warning" wx:if="{{auth && !isAdmin}}">
@@ -54,7 +60,6 @@
       <button class="btn btn-primary" bindtap="openRequest">申请授权</button>
       <button class="btn btn-default" bindtap="watchAd" disabled="{{auth && auth.adRemainToday === 0}}">看广告 +{{auth.adRewardDays || 3}}天</button>
     </view>
-    <view class="hint">授权范围：每日任务（签到 / 分享 / 打卡 / 评论 / 一键补签 / 领券中心）与定时任务（含定时签到、分享、打卡、评论、补签、领券）。没有授权时以上任务均不可使用。</view>
   </view>
 
   <!-- 管理员入口：授权管理独立成页，普通用户不加载管理数据 -->
@@ -71,7 +76,14 @@
     </view>
   </view>
 
-  <!-- ============ 自助注销（所有登录用户） ============ -->
+  <view class="card">
+    <view class="card-title">关于</view>
+    <view class="ant-kv"><text class="ant-kv-k">应用</text><text class="ant-kv-v">Ly-ZR助手</text></view>
+    <view class="ant-kv"><text class="ant-kv-k">版本</text><text class="ant-kv-v">v{{version}}</text></view>
+    <view class="ant-kv"><text class="ant-kv-k">数据存储</text><text class="ant-kv-v">微信云开发（按微信身份隔离）</text></view>
+  </view>
+
+  <!-- ============ 自助注销（低频高危，置于关于之后） ============ -->
   <view class="card" wx:if="{{logged}}">
     <view class="row-between ant-card-head">
       <view class="ant-card-head-title">
@@ -83,13 +95,6 @@
     <view class="btn-row">
       <button class="btn btn-default btn-danger" bindtap="openDeleteModal">自助注销账号</button>
     </view>
-  </view>
-
-  <view class="card">
-    <view class="card-title">关于</view>
-    <view class="ant-kv"><text class="ant-kv-k">应用</text><text class="ant-kv-v">Ly-ZR助手</text></view>
-    <view class="ant-kv"><text class="ant-kv-k">版本</text><text class="ant-kv-v">v{{version}}</text></view>
-    <view class="ant-kv"><text class="ant-kv-k">数据存储</text><text class="ant-kv-v">微信云开发（按微信身份隔离）</text></view>
   </view>
 
 

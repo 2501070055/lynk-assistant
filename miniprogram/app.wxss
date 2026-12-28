@@ -516,6 +516,25 @@ button.btn[size=mini], button.ant-head-btn[size=mini] {
 .foot-note { text-align: center; color: var(--faint); font-size: 22rpx; margin-top: 56rpx; }
 .empty { text-align: center; color: var(--sub); font-size: 25rpx; padding: 48rpx 0; }
 
+/* ===================== 通用折叠头与步骤小标题 ===================== */
+.fold-guide-head {
+  display: flex; align-items: center; justify-content: flex-end;
+  margin-top: 16rpx; font-size: 22rpx; color: var(--brand);
+}
+.step-label { margin-top: 24rpx; margin-bottom: 12rpx; }
+.sub-fold-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 16rpx 0; border-top: 1rpx solid var(--line);
+}
+.sub-fold-label { font-size: 25rpx; font-weight: 600; color: var(--ink); }
+.fold-arrow {
+  width: 14rpx; height: 14rpx; border-right: 3rpx solid var(--brand);
+  border-bottom: 3rpx solid var(--brand); transform: rotate(45deg);
+  margin-left: 16rpx; flex-shrink: 0; transition: transform .2s;
+}
+.fold-arrow.open { transform: rotate(135deg); }
+.fold-body { margin-top: 10rpx; }
+
 /* ===================== 减弱动效：保留状态，去掉空间位移 ===================== */
 @media (prefers-reduced-motion: reduce) {
   .card,
