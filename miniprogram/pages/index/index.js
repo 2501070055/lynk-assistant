@@ -104,6 +104,7 @@ Page({
     taskRows: [],
     // 定时任务：签到 + 分享 + 打卡 + 评论 + 补签 + 领券，时间分开
     schedule: Object.assign({}, fmt.DEFAULT_SCHEDULE),
+    scheduleToggling: false,
     scheduleItems: [],
     scheduleText: '未开启',
     scheduleTime: '08:00',
@@ -787,17 +788,22 @@ Page({
   // 定时任务开关（组件 toggle 事件：detail = { kind }）
   onScheduleToggle: function (e) {
     if (!(app.globalData && app.globalData.logged)) { wx.showToast({ title: '请先微信登录', icon: 'none' }); return }
+    if (this.data.scheduleToggling) return
     const detail = (e && e.detail) || {}
     const meta = fmt.scheduleMeta(detail.kind)
     const self = this
     const next = !this.data.schedule[meta.enabled]
     const patch = {}
     patch[meta.enabled] = next
+    this.setData({ scheduleToggling: true })
     api.setSchedule(this._schedulePayload(patch)).then(function () {
+      self.setData({ scheduleToggling: false })
       self._invalidateDashboard()
       self.loadSchedule()
       wx.showToast({ title: meta.label + (next ? '已开启' : '已关闭'), icon: 'success' })
     }).catch(function (err) {
+      self.setData({ scheduleToggling: false })
+      self.loadSchedule()
       wx.showToast({ title: (err && (err.msg || err.message)) || '设置失败', icon: 'none' })
     })
   },

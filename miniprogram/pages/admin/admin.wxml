@@ -204,7 +204,7 @@
             </view>
             <view class="auth-user-meta">剩余 {{item.active ? item.remainingDays : 0}} 天 · 授权 {{item.grantedDays}} 天 · 广告 {{item.adDays}} 天</view>
             <view class="auth-user-meta warn" wx:if="{{item.requestText}}">{{item.requestText}}</view>
-            <view class="auth-note" wx:if="{{item.requestNote}}" data-note="{{item.requestNote}}" bindtap="copyNote">
+            <view class="auth-note" wx:if="{{item.requestNote}}" data-note="{{item.requestNote}}" catchtap="copyNote">
               <text class="auth-note-label">备注</text>
               <text class="auth-note-text">{{item.requestNote}}</text>
               <text class="auth-note-copy">复制</text>
@@ -288,8 +288,8 @@
   <view class="modal-note" wx:if="{{dayKind === 'reauthorize'}}">本次授权会累加到已有授权天数与剩余有效期；免费 7 天与广告天数照常保留。</view>
   <view class="modal-note" wx:else>仅修改管理员授权天数，用户免费 7 天与看广告获得的天数均不可修改，会一直保留并叠加。</view>
   <view class="btn-row">
-    <button class="btn btn-primary" bindtap="submitDay" loading="{{daySaving}}">确认</button>
-    <button class="btn btn-default" bindtap="closeDayModal">取消</button>
+    <button class="btn btn-primary" bindtap="submitDay" loading="{{daySaving}}" disabled="{{daySaving}}">确认</button>
+    <button class="btn btn-default" bindtap="closeDayModal" disabled="{{daySaving}}">取消</button>
   </view>
 </view>
 
@@ -312,7 +312,7 @@
 <view class="modal" wx:if="{{showUnconfiguredModal}}">
   <view class="modal-title">删除未配置用户</view>
   <view class="modal-sub">共 {{unconfiguredCount}} 位尚未配置领克账号的用户</view>
-  <view class="modal-note">将一次性删除这些用户的授权记录、申请日志、邮箱与通知配置、定时任务设置与隐私同意记录；不会触碰已配置领克账号的用户与管理员账号。删除后，同一微信用户下次进入小程序时仍会重新获得 7 天免费试用，可随时重新配置领克账号。</view>
+  <view class="modal-note">将删除全部未配置领克账号的用户（不受搜索条件限制）的授权记录、申请日志、邮箱与通知配置、定时任务设置与隐私同意记录；不会触碰已配置领克账号的用户与管理员账号。删除后，同一微信用户下次进入小程序时仍会重新获得 7 天免费试用，可随时重新配置领克账号。</view>
   <view class="btn-row">
     <button class="btn btn-primary" bindtap="submitDeleteUnconfigured" loading="{{unconfiguredDeleting}}">确认删除</button>
     <button class="btn btn-default" bindtap="closeUnconfiguredModal">取消</button>

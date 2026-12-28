@@ -28,7 +28,7 @@
              value="{{notifyEmail}}" data-field="notifyEmail" bindinput="onInput" />
       <view class="btn-row" style="margin-top:20rpx">
         <button class="btn btn-primary" bindtap="save" disabled="{{saving}}">{{saving ? '保存中' : (isAdmin ? '保存邮箱配置' : '保存接收邮箱')}}</button>
-        <button class="btn btn-default" bindtap="testMail" disabled="{{!mailConfigured}}">发送测试邮件</button>
+        <button class="btn btn-default" bindtap="testMail" disabled="{{mailTesting}}">发送测试邮件</button>
       </view>
     </view>
 

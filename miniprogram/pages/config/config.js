@@ -686,7 +686,10 @@ Page({
   onHarBox1Input: function (e) { this.setData({ harBox1Draft: e.detail.value || '' }) },
   onHarBox2Input: function (e) { this.setData({ harBox2Draft: e.detail.value || '' }) },
 
-  cancelHarBoxes: function () { this.setData({ harBoxEditing: false }) },
+  cancelHarBoxes: function () {
+    if (this.data.harBoxSaving) return
+    this.setData({ harBoxEditing: false })
+  },
 
   saveHarBoxes: function () {
     const self = this

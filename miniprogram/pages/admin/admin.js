@@ -30,6 +30,7 @@ Page({
     logPageSize: 10,
     logCategory: 'request',
     adminLoading: false,
+    granting: false,
     credStats: { total: 0, valid: 0, invalid: 0 },
     board: null,
     boardTimeText: '',
@@ -274,7 +275,10 @@ Page({
     this.scrollToBlock()
   },
   goPending: function () {
-    this.setData({ adminTab: 'users' })
+    if (this._searchTimer) { clearTimeout(this._searchTimer); this._searchTimer = null }
+    this.setData({ adminTab: 'users', authSearch: '', authPage: 1, logPage: 1 })
+    this.loadAdminUsers()
+    this.loadAdminLogs()
     this.scrollToBlock('#userSection')
   },
   copyNote: function (e) {
@@ -288,16 +292,21 @@ Page({
   },
   loadAdminUsers: function () {
     const self = this
+    const search = this.data.authSearch || ''
     this.setData({ adminLoading: true })
-    api.adminListAuth(this.data.authSearch).then(function (r) {
+    // 搜索态下「待审人数」与「一键删除未配置」仍按全量统计，与云端删除范围一致
+    const allReq = search ? api.adminListAuth('').catch(function () { return null }) : Promise.resolve(null)
+    return Promise.all([api.adminListAuth(search), allReq]).then(function (res) {
+      const r = res[0]
       const users = (r && r.users) || []
+      const statUsers = (res[1] && res[1].users) || users
       users.forEach(function (u) {
         u.statusText = u.active ? (u.onFreeTrial ? '免费试用' : '已授权') : '已到期'
         u.freeUntilText = u.freeUntil ? self.fmtTime(u.freeUntil) : ''
         u.requestText = u.requestDays > 0 ? ('请求授权 ' + u.requestDays + ' 天') : ''
       })
-      const unconfiguredCount = users.filter(function (u) { return u.credStatus === 'unconfigured' }).length
-      const pendingApprovalCount = users.filter(function (u) { return u.requestDays > 0 }).length
+      const unconfiguredCount = statUsers.filter(function (u) { return u.credStatus === 'unconfigured' }).length
+      const pendingApprovalCount = statUsers.filter(function (u) { return u.requestDays > 0 }).length
       // 待审申请置顶，管理员进入即可处理
       users.sort(function (a, b) { return (b.requestDays > 0 ? 1 : 0) - (a.requestDays > 0 ? 1 : 0) })
       self.setData({ authUsers: users, authTotal: (r && r.total) || users.length,
@@ -431,16 +440,21 @@ Page({
   // ---------- 授权操作 ----------
   doGrant: function (e) {
     const self = this
+    if (this.data.granting) return
     const d = e.currentTarget.dataset
     const kind = d.kind
     const target = d.target
     const run = function (days) {
-      wx.showLoading({ title: '处理中…' })
+      if (self.data.granting) return
+      self.setData({ granting: true })
+      wx.showLoading({ title: '处理中…', mask: true })
       api.adminGrant(target, kind, days).then(function () {
+        self.setData({ granting: false })
         wx.hideLoading()
         wx.showToast({ title: '已处理', icon: 'success' })
         self.loadAdminData()
       }).catch(function (err) {
+        self.setData({ granting: false })
         wx.hideLoading()
         wx.showModal({ title: '操作失败', content: (err && err.msg) || '请稍后重试', showCancel: false })
       })
@@ -449,7 +463,7 @@ Page({
       run(0)
     } else if (kind === 'cancel') {
       wx.showModal({
-        title: '取消授权', content: '取消后该用户将无法使用每日任务与定时任务，确认取消？',
+        title: '取消授权', content: '取消后该用户将失去管理员授权天数；免费 7 天与看广告获得的天数仍保留，确认取消？',
         success: function (r) { if (r.confirm) run(0) }
       })
     } else {
@@ -461,6 +475,7 @@ Page({
     this.setData({ showDayModal: true, dayTarget: d.target, dayTargetLabel: d.label || '', dayKind: d.kind, dayInput: '30' })
   },
   closeDayModal: function () {
+    if (this.data.daySaving) return
     this.setData({ showDayModal: false })
   },
   onDayInput: function (e) {
@@ -470,13 +485,17 @@ Page({
     const self = this
     const days = Math.round(Number(this.data.dayInput))
     if (!(days > 0)) { wx.showToast({ title: '请输入有效天数', icon: 'none' }); return }
+    if (this.data.daySaving) return
     this.setData({ daySaving: true })
+    wx.showLoading({ title: '处理中…', mask: true })
     api.adminGrant(this.data.dayTarget, this.data.dayKind, days).then(function () {
       self.setData({ daySaving: false, showDayModal: false })
+      wx.hideLoading()
       wx.showToast({ title: '已处理', icon: 'success' })
       self.loadAdminData()
     }).catch(function (e) {
       self.setData({ daySaving: false })
+      wx.hideLoading()
       wx.showModal({ title: '操作失败', content: (e && e.msg) || '请稍后重试', showCancel: false })
     })
   },

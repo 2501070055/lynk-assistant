@@ -134,8 +134,8 @@
                         value="{{harBox2Draft}}" bindinput="onHarBox2Input"
                         show-confirm-bar="{{false}}" cursor-spacing="20" />
               <view class="btn-row">
-                <button class="btn btn-primary" bindtap="saveHarBoxes" loading="{{harBoxSaving}}">保存</button>
-                <button class="btn btn-default" bindtap="cancelHarBoxes">取消</button>
+                <button class="btn btn-primary" bindtap="saveHarBoxes" loading="{{harBoxSaving}}" disabled="{{harBoxSaving}}">保存</button>
+                <button class="btn btn-default" bindtap="cancelHarBoxes" disabled="{{harBoxSaving}}">取消</button>
               </view>
             </block>
             <block wx:else>

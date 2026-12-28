@@ -16,6 +16,7 @@ Page({
     smtpPort: '465',
     hasMailPass: false,
     mailConfigured: false, // 接收邮箱 + 有效发件配置（自有或管理员默认）齐全，邮件功能前置条件
+    mailTesting: false,
     isAdmin: false,
     hasOwnSender: false,
     mailFromAdmin: false,
@@ -208,15 +209,20 @@ Page({
 
   testMail: function () {
     if (!this.requireLogin()) return
+    if (this.data.mailTesting) return
     if (!this.data.mailConfigured) {
       this.showMailNotReady(); return
     }
+    const self = this
+    this.setData({ mailTesting: true })
     app.requestPrivacyConsent('发送测试邮件').then(function (ok) {
-      if (!ok) return
-      wx.showLoading({ title: '发送中…' })
+      if (!ok) { self.setData({ mailTesting: false }); return }
+      wx.showLoading({ title: '发送中…', mask: true })
       api.sendTestMail().then(function () {
+        self.setData({ mailTesting: false })
         wx.hideLoading(); wx.showToast({ title: '测试邮件已发送', icon: 'success' })
       }).catch(function (e) {
+        self.setData({ mailTesting: false })
         wx.hideLoading(); wx.showToast({ title: (e && (e.msg || e.message)) || '发送失败', icon: 'none' })
       })
     })
