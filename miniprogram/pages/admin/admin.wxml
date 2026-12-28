@@ -191,9 +191,12 @@
         <view class="empty" wx:elif="{{authTotal === 0}}">{{authSearch ? '没有匹配的用户' : '暂无用户申请或授权记录'}}</view>
         <view class="auth-user" wx:for="{{pageUsers}}" wx:key="uid">
           <view class="auth-user-head" data-uid="{{item.uid}}" bindtap="toggleUserExpand">
-            <view class="row-between">
-              <view class="auth-user-title">{{item.mobile || '未配置账号'}}</view>
-              <view class="row" style="gap:10rpx">
+            <view class="row-between auth-user-row">
+              <view class="row auth-user-ident">
+                <view class="auth-user-title">{{item.mobile || '未配置账号'}}</view>
+                <text class="ant-tag cred-tag {{item.credStatus === 'valid' ? 'cred-tag-ok' : (item.credStatus === 'invalid' ? 'cred-tag-bad' : 'cred-tag-none')}}">{{item.credStatus === 'valid' ? '凭据有效' : (item.credStatus === 'invalid' ? '凭据无效' : '未配置')}}</text>
+              </view>
+              <view class="row auth-user-flags" style="gap:10rpx">
                 <text class="ant-tag tag-pending" wx:if="{{item.requestDays > 0}}">待批准</text>
                 <text class="ant-tag {{item.active ? (item.onFreeTrial ? '' : 'ant-tag-success') : 'ant-tag-error'}}">{{item.statusText}}</text>
                 <text class="auth-caret">{{item.expanded ? '收起' : '展开'}}</text>
@@ -208,9 +211,6 @@
             </view>
           </view>
           <view class="auth-user-detail" wx:if="{{item.expanded}}">
-            <view class="auth-user-cred">
-              <text class="ant-tag cred-tag {{item.credStatus === 'valid' ? 'cred-tag-ok' : (item.credStatus === 'invalid' ? 'cred-tag-bad' : 'cred-tag-none')}}">{{item.credStatus === 'valid' ? '凭据有效' : (item.credStatus === 'invalid' ? '凭据无效' : '未配置')}}</text>
-            </view>
             <view class="auth-actions">
               <view class="auth-actions-row">
                 <button class="btn btn-default btn-xs" wx:if="{{item.requestDays > 0}}" data-kind="approve" data-target="{{item.uid}}" bindtap="doGrant">批准</button>
@@ -283,9 +283,10 @@
 <view class="mask" wx:if="{{showDayModal}}" bindtap="closeDayModal"></view>
 <view class="modal" wx:if="{{showDayModal}}">
   <view class="modal-title">{{dayKind === 'reauthorize' ? '重新授权' : '修改授权天数'}}</view>
-  <view class="modal-sub">{{dayTargetLabel}} · 输入天数（从当前时间重新计算）</view>
+  <view class="modal-sub">{{dayTargetLabel}} · {{dayKind === 'reauthorize' ? '输入天数（累计并顺延到期）' : '输入天数（从当前时间重新计算）'}}</view>
   <input class="input" type="number" value="{{dayInput}}" bindinput="onDayInput" placeholder="输入授权天数" />
-  <view class="modal-note">仅修改管理员授权天数，用户免费 7 天与看广告获得的天数均不可修改，会一直保留并叠加。</view>
+  <view class="modal-note" wx:if="{{dayKind === 'reauthorize'}}">本次授权会累加到已有授权天数与剩余有效期；免费 7 天与广告天数照常保留。</view>
+  <view class="modal-note" wx:else>仅修改管理员授权天数，用户免费 7 天与看广告获得的天数均不可修改，会一直保留并叠加。</view>
   <view class="btn-row">
     <button class="btn btn-primary" bindtap="submitDay" loading="{{daySaving}}">确认</button>
     <button class="btn btn-default" bindtap="closeDayModal">取消</button>

@@ -588,12 +588,21 @@ async function adminGrant(oid, target, kind, days) {
     grantedDays = 0
     note = '取消管理员授权' + keepNote
     logDays = 0
-  } else {
+  } else if (kind === 'set') {
+    // 仅「改天数」为直接设定：覆盖管理员授权天数并从当前时间重算
     if (!(want > 0)) return fail('请输入有效天数', 'BAD_DAYS')
     want = Math.min(3650, want)
     baseExpire = now + want * DAY_MS
     grantedDays = want
-    note = (kind === 'reauthorize' ? '重新授权 ' : '修改授权为 ') + want + ' 天' + keepNote
+    note = '修改授权为 ' + want + ' 天' + keepNote
+    logDays = want
+  } else {
+    // 其余授权批准动作（含重新授权）一律累计授权天数并顺延到期
+    if (!(want > 0)) return fail('请输入有效天数', 'BAD_DAYS')
+    want = Math.min(3650, want)
+    baseExpire = Math.max(baseExpireOf(u), now) + want * DAY_MS
+    grantedDays += want
+    note = (kind === 'reauthorize' ? '重新授权 ' : '授权 ') + want + ' 天' + keepNote
     logDays = want
   }
   await db.collection(C_AUTH).doc(u._id).update({ data: {
