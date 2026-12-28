@@ -109,6 +109,9 @@ module.exports = {
   // 控制台首页聚合读取：一次云函数调用返回公告/配置/授权提醒/状态/日历/任务/定时/历史
   getDashboard: function (year, month) { return call('dashboard', { year: year, month: month }) },
   saveNotice: function (content) { return call('saveNotice', { content: content }) },
+  // QQ 群号（所有人可读可复制，仅管理员可编辑）
+  getQQGroup: function () { return call('getQQGroup', {}) },
+  saveQQGroup: function (qqGroup) { return call('saveQQGroup', { qqGroup: qqGroup }) },
   // 签到历史 / 分享历史 / 打卡历史 / 补签历史 / 领券历史
   getHistory: function (limit) { return call('getHistory', { limit: limit || 30 }) },
 

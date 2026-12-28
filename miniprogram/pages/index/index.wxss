@@ -154,3 +154,7 @@ button.task-row-btn {
 .pending-card .ant-alert:last-child,
 .pending-card .notice-bar:last-child,
 .pending-card .auth-low-bar:last-child { margin-bottom: 0; }
+
+/* ===== QQ 群号卡片（公告下方） ===== */
+.qqgroup-main { flex: 1; min-width: 0; }
+.qqgroup-card .card-sub { display: block; }

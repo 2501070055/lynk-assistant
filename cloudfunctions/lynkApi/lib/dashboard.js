@@ -10,6 +10,7 @@ module.exports = function createDashboard(ctx) {
   const C_SCHEDULE = ctx.C_SCHEDULE
   const ok = ctx.ok
   const getNotice = ctx.getNotice
+  const getQQGroup = ctx.getQQGroup
   const getConfigDoc = ctx.getConfigDoc
   const getState = ctx.getState
   const maskConfig = ctx.maskConfig
@@ -87,6 +88,10 @@ module.exports = function createDashboard(ctx) {
 
   async function getDashboard(oid, event) {
     const notice = await getNotice(oid)
+    const qqGroup = await getQQGroup(oid).catch(function (e) {
+      log.warn('[dashboard] getQQGroup fail', e && e.message)
+      return { qqGroup: '', updatedAt: 0, canEdit: false }
+    })
     const cfgMasked = await getConfigMasked(oid)
     const configured = !!(cfgMasked && cfgMasked.configured)
     let authLow = { low: false, remainingDays: 0, mailConfigured: true }
@@ -95,7 +100,7 @@ module.exports = function createDashboard(ctx) {
     }
     if (!configured) {
       return ok({
-        notice: notice, config: cfgMasked || {}, configured: false, authLow: authLow,
+        notice: notice, qqGroup: qqGroup, config: cfgMasked || {}, configured: false, authLow: authLow,
         status: null, statusError: { code: 'NO_CONFIG', msg: '尚未配置领克账号' },
         calendar: null, calendarError: { code: 'NO_CONFIG', msg: '尚未配置领克账号' },
         tasks: {}, schedule: null, history: null
@@ -125,7 +130,7 @@ module.exports = function createDashboard(ctx) {
     ])
     const calendarRes = results[0]
     return ok({
-      notice: notice, config: cfgMasked || {}, configured: true, authLow: authLow,
+      notice: notice, qqGroup: qqGroup, config: cfgMasked || {}, configured: true, authLow: authLow,
       status: statusRes.ok ? statusRes.data : null,
       statusError: statusRes.ok ? null : { code: statusRes.code || 'STATUS_FAIL', msg: statusRes.msg || '状态查询失败' },
       calendar: calendarRes.ok ? calendarRes.data : null,

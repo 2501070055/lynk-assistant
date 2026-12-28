@@ -60,6 +60,33 @@ async function saveNotice(oid, content) {
   return ok({ content: text, updatedAt: patch.updatedAt })
 }
 
+// QQ 群号：所有人可读可复制，仅管理员可编辑；独立于公告文档，避免互相覆盖
+async function getQQGroup(oid) {
+  let d = {}
+  try {
+    const r = await db.collection(C_SETTINGS).doc('qqGroup').get()
+    d = (r && r.data) || {}
+  } catch (e) { d = {} }
+  return {
+    qqGroup: String(d.qqGroup || ''),
+    updatedAt: d.updatedAt || 0,
+    canEdit: await isAdmin(oid)
+  }
+}
+
+async function saveQQGroup(oid, value) {
+  if (!(await isAdmin(oid))) return fail('仅管理员可用', 'NO_PERMISSION')
+  const text = String(value == null ? '' : value).trim().slice(0, 100)
+  const patch = { qqGroup: text, updatedAt: Date.now(), updatedBy: oid }
+  try {
+    await db.collection(C_SETTINGS).doc('qqGroup').set({ data: patch })
+  } catch (e) {
+    try { await db.collection(C_SETTINGS).add({ data: Object.assign({ _id: 'qqGroup' }, patch) }) }
+    catch (e2) { return fail((e2 && e2.message) || 'QQ 群号保存失败', 'SAVE_FAIL') }
+  }
+  return ok({ qqGroup: text, updatedAt: patch.updatedAt })
+}
+
 async function getHarBoxes(oid) {
   let d = {}
   try {
@@ -271,5 +298,5 @@ async function checkTokenOnInvalid() {
 }
 
 
-  return { getNoticeDoc, getNotice, saveNotice, getHarBoxes, saveHarBoxes, saveMail, getMail, sendTestMail, setSchedule, getSchedule, setNotifyOnScheduleBatch, getNotifyOnScheduleBatch, setBatchMailInclude, getBatchMailInclude, setCredKeepAlive, getCredKeepAlive, setTokenCheck, getTokenCheck, checkTokenOnInvalid }
+  return { getNoticeDoc, getNotice, saveNotice, getQQGroup, saveQQGroup, getHarBoxes, saveHarBoxes, saveMail, getMail, sendTestMail, setSchedule, getSchedule, setNotifyOnScheduleBatch, getNotifyOnScheduleBatch, setBatchMailInclude, getBatchMailInclude, setCredKeepAlive, getCredKeepAlive, setTokenCheck, getTokenCheck, checkTokenOnInvalid }
 }

@@ -158,6 +158,10 @@ module.exports = function createActions(ctx) {
     getNotice: async function (oid) { return ok(await settings.getNotice(oid)) },
     saveNotice: function (oid, event) { return settings.saveNotice(oid, event && event.content) },
 
+    // ===== QQ 群号（所有人可读可复制，仅管理员可编辑）=====
+    getQQGroup: async function (oid) { return ok(await settings.getQQGroup(oid)) },
+    saveQQGroup: function (oid, event) { return settings.saveQQGroup(oid, event && event.qqGroup) },
+
     // ===== 授权 =====
     getMyAuth: function (oid) { return getAuthViewForClient(oid) },
     requestAuth: function (oid, event) { return requestAuth(oid, event && event.months, event && event.days, event && event.note) },

@@ -979,6 +979,7 @@ const dashboard = createDashboard({
   C_SCHEDULE: C_SCHEDULE,
   ok: ok,
   getNotice: function (oid) { return settings.getNotice(oid) },
+  getQQGroup: function (oid) { return settings.getQQGroup(oid) },
   getConfigDoc: getConfigDoc,
   getState: getState,
   maskConfig: maskConfig,

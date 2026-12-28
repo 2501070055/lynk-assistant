@@ -464,6 +464,7 @@ function emptyStatePatch() {
     calCanPrev: false, calCanNext: false,
     shareDone: false, partnerDone: false, commentDone: false,
     notice: { content: '', canEdit: false, updatedAt: 0 }, noticeEditing: false, noticeDraft: '',
+    qqGroup: { qqGroup: '', canEdit: false, updatedAt: 0 }, qqGroupEditing: false, qqGroupDraft: '', qqGroupSaving: false,
     signHistory: [], shareHistory: [], partnerHistory: [], commentHistory: [],
     supplementHistory: [], couponHistory: [],
     authLow: false, authLowDays: 0, mailConfigured: true,

@@ -134,6 +134,11 @@ Page({
     notice: { content: '', canEdit: false, updatedAt: 0 },
     noticeEditing: false,
     noticeDraft: '',
+    // QQ 群号：公告下方，所有人可一键复制，管理员可编辑
+    qqGroup: { qqGroup: '', canEdit: false, updatedAt: 0 },
+    qqGroupEditing: false,
+    qqGroupDraft: '',
+    qqGroupSaving: false,
     // 卡片折叠：每日任务默认展开，定时任务与公告默认折叠
     dailyTasksExpanded: true,
     scheduleTasksExpanded: false,
@@ -267,8 +272,9 @@ Page({
     const self = this
     d = d || {}
     const patch = { loading: false }
-    // 公告（所有登录用户可读，不依赖领克账号配置）
+    // 公告与 QQ 群号（所有登录用户可读，不依赖领克账号配置）
     patch.notice = d.notice || { content: '', canEdit: false, updatedAt: 0 }
+    patch.qqGroup = d.qqGroup || { qqGroup: '', canEdit: false, updatedAt: 0 }
     // 授权不足提醒 / 凭据过期宽限
     Object.assign(patch, fmt.authLowPatch(d.authLow))
     if (!d.configured) {
@@ -375,6 +381,44 @@ Page({
     }).catch(function (e) {
       wx.hideLoading()
       wx.showToast({ title: (e && e.msg) || '保存失败', icon: 'none' })
+    })
+  },
+
+  // QQ 群号：所有人一键复制，管理员可编辑
+  editQQGroup: function () {
+    const q = this.data.qqGroup || {}
+    if (!q.canEdit) return
+    this.setData({ qqGroupEditing: true, qqGroupDraft: q.qqGroup || '' })
+  },
+  onQQGroupInput: function (e) {
+    this.setData({ qqGroupDraft: e.detail.value })
+  },
+  cancelQQGroup: function () {
+    this.setData({ qqGroupEditing: false, qqGroupDraft: '' })
+  },
+  saveQQGroup: function () {
+    const self = this
+    if (!(this.data.qqGroup && this.data.qqGroup.canEdit) || this.data.qqGroupSaving) return
+    const text = String(this.data.qqGroupDraft || '').trim()
+    this.setData({ qqGroupSaving: true })
+    api.saveQQGroup(text).then(function () {
+      self.setData({
+        qqGroupSaving: false, qqGroupEditing: false, qqGroupDraft: '',
+        qqGroup: Object.assign({}, self.data.qqGroup, { qqGroup: text, updatedAt: Date.now() })
+      })
+      self._invalidateDashboard()
+      wx.showToast({ title: 'QQ 群号已保存', icon: 'success' })
+    }).catch(function (e) {
+      self.setData({ qqGroupSaving: false })
+      wx.showToast({ title: (e && e.msg) || '保存失败', icon: 'none' })
+    })
+  },
+  copyQQGroup: function () {
+    const text = (this.data.qqGroup && this.data.qqGroup.qqGroup) || ''
+    if (!text) { wx.showToast({ title: '尚未设置 QQ 群号', icon: 'none' }); return }
+    wx.setClipboardData({
+      data: text,
+      success: function () { wx.showToast({ title: '已复制 QQ 群号', icon: 'success' }) }
     })
   },
 
