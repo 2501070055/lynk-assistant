@@ -17,30 +17,33 @@
     <view class="card-sub">请使用管理员微信账号登录后再进入；普通用户可返回「我的」页使用任务授权。</view>
   </view>
   <block wx:else>
-    <!-- 吸顶工具条：刷新、更新时间与待审批直达 -->
-    <view class="admin-sticky">
-      <view class="sticky-left">
-        <text class="ant-link {{adminLoading ? 'is-disabled' : ''}}" bindtap="refreshAdminData">{{adminLoading ? '刷新中' : '刷新'}}</text>
-        <text class="sticky-time">{{boardTimeText ? '更新于 ' + boardTimeText : '加载中'}}</text>
+    <!-- 统一吸顶头部：工具条 + 四 Tab + 搜索框同容器，避免重叠与空白 -->
+    <view class="admin-header-sticky">
+      <!-- 吸顶工具条：刷新、更新时间与待审批直达 -->
+      <view class="admin-sticky">
+        <view class="sticky-left">
+          <text class="ant-link {{adminLoading ? 'is-disabled' : ''}}" bindtap="refreshAdminData">{{adminLoading ? '刷新中' : '刷新'}}</text>
+          <text class="sticky-time">{{boardTimeText ? '更新于 ' + boardTimeText : '加载中'}}</text>
+        </view>
+        <view class="sticky-right">
+          <text class="pending-strip" wx:if="{{pendingApprovalCount > 0}}" bindtap="goPending">待审 {{pendingApprovalCount}} 人 →</text>
+          <text class="ant-tag ant-tag-success">无需授权</text>
+        </view>
       </view>
-      <view class="sticky-right">
-        <text class="pending-strip" wx:if="{{pendingApprovalCount > 0}}" bindtap="goPending">待审 {{pendingApprovalCount}} 人 →</text>
-        <text class="ant-tag ant-tag-success">无需授权</text>
+
+      <!-- 顶部四 Tab：看板与审批列表分离 -->
+      <view class="ant-segmented admin-tabs">
+        <view class="ant-segmented-item {{adminTab === 'board' ? 'active' : ''}}" data-tab="board" bindtap="switchAdminTab">看板</view>
+        <view class="ant-segmented-item {{adminTab === 'users' ? 'active' : ''}}" data-tab="users" bindtap="switchAdminTab">授权用户</view>
+        <view class="ant-segmented-item {{adminTab === 'logs' ? 'active' : ''}}" data-tab="logs" bindtap="switchAdminTab">授权记录</view>
+        <view class="ant-segmented-item {{adminTab === 'settings' ? 'active' : ''}}" data-tab="settings" bindtap="switchAdminTab">系统设置</view>
       </view>
-    </view>
 
-    <!-- 顶部四 Tab：看板与审批列表分离 -->
-    <view class="ant-segmented admin-tabs">
-      <view class="ant-segmented-item {{adminTab === 'board' ? 'active' : ''}}" data-tab="board" bindtap="switchAdminTab">看板</view>
-      <view class="ant-segmented-item {{adminTab === 'users' ? 'active' : ''}}" data-tab="users" bindtap="switchAdminTab">授权用户</view>
-      <view class="ant-segmented-item {{adminTab === 'logs' ? 'active' : ''}}" data-tab="logs" bindtap="switchAdminTab">授权记录</view>
-      <view class="ant-segmented-item {{adminTab === 'settings' ? 'active' : ''}}" data-tab="settings" bindtap="switchAdminTab">系统设置</view>
-    </view>
-
-    <!-- 搜索吸顶：同时过滤授权用户与授权记录 -->
-    <view class="auth-search" wx:if="{{adminTab === 'users' || adminTab === 'logs'}}">
-      <input class="input" value="{{authSearch}}" bindinput="onAuthSearchInput" placeholder="输入手机号后四位，定位用户与记录" />
-      <text wx:if="{{authSearch}}" class="ant-link" bindtap="clearAuthSearch">清除</text>
+      <!-- 搜索：同时过滤授权用户与授权记录 -->
+      <view class="auth-search" wx:if="{{adminTab === 'users' || adminTab === 'logs'}}">
+        <input class="input" value="{{authSearch}}" bindinput="onAuthSearchInput" placeholder="输入手机号后四位，定位用户与记录" />
+        <text wx:if="{{authSearch}}" class="ant-link" bindtap="clearAuthSearch">清除</text>
+      </view>
     </view>
 
     <!-- ==================== 看板 Tab ==================== -->

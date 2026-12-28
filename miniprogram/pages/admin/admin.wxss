@@ -45,7 +45,7 @@
 .unconfigured-btn { flex: 0 0 auto; width: 200rpx; color: var(--danger); border-color: var(--danger-line); }
 
 /* ===== 管理员：搜索 / 总数 / 分页 ===== */
-.auth-search { display: flex; align-items: center; gap: 16rpx; margin-bottom: 12rpx; }
+.auth-search { display: flex; align-items: center; gap: 16rpx; }
 .auth-search .input { flex: 1; font-size: 25rpx; }
 .auth-count {
   font-size: 23rpx; color: var(--brand); margin: 8rpx 0 4rpx;
@@ -257,12 +257,17 @@ button.btn.btn-danger { color: var(--danger); border-color: var(--danger-line); 
   line-height: 1.55; margin-top: 6rpx; word-break: break-all; white-space: pre-wrap;
 }
 
-/* ===== 布局改造：吸顶工具条 / 四 Tab / 折叠 / 两行操作 ===== */
-.admin-sticky {
+/* ===== 布局改造：统一吸顶头部 / 四 Tab / 折叠 / 两行操作 ===== */
+.admin-header-sticky {
   position: sticky; top: 0; z-index: 20;
+  background: var(--bg);
+  padding: 4rpx 0 12rpx;
+  margin-bottom: 16rpx;
+}
+.admin-sticky {
   display: flex; align-items: center; justify-content: space-between; gap: 12rpx;
   background: var(--surface); border: 1rpx solid var(--line);
-  border-radius: var(--r-card); padding: 14rpx 20rpx; margin-bottom: 20rpx;
+  border-radius: var(--r-card); padding: 14rpx 20rpx; margin-bottom: 12rpx;
   box-sizing: border-box;
 }
 .sticky-left, .sticky-right { display: flex; align-items: center; gap: 12rpx; min-width: 0; }
@@ -276,11 +281,11 @@ button.btn.btn-danger { color: var(--danger); border-color: var(--danger-line); 
   padding: 14rpx 18rpx; font-size: 23rpx; margin-bottom: 12rpx;
 }
 .tag-pending { color: var(--warning); background: var(--warning-bg); border-color: var(--warning-line); flex-shrink: 0; }
+.admin-tabs { margin-bottom: 12rpx; }
 .admin-tabs .ant-segmented-item { font-size: 24rpx; padding: 16rpx 4rpx; }
 .auth-search {
-  position: sticky; top: 88rpx; z-index: 15;
   background: var(--surface); border: 1rpx solid var(--line);
-  border-radius: var(--r-ctrl); padding: 12rpx 16rpx; margin-bottom: 20rpx;
+  border-radius: var(--r-ctrl); padding: 12rpx 16rpx;
 }
 .board-note-fold, .more-head {
   display: flex; align-items: center; justify-content: space-between;
