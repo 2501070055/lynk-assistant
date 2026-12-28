@@ -125,12 +125,19 @@ Page({
     return true
   },
 
-  // 邮件未就绪时的准确提示：区分「本人没填接收邮箱」与「管理员尚未配默认发件」
+  // 邮件未就绪时的准确提示：区分「本人没填接收邮箱」「管理员首次未配发件」与「管理员尚未配默认发件」
   showMailNotReady: function () {
     const d = this.data
-    const title = (!String(d.notifyEmail || '').trim() || d.hasOwnSender || d.adminMailReady)
-      ? '请先在上方设置并保存接收邮箱'
-      : '管理员尚未配置发件邮箱，请稍后再试'
+    let title
+    if (!String(d.notifyEmail || '').trim()) {
+      title = '请先在上方设置并保存接收邮箱'
+    } else if (d.isAdmin && (!String(d.mailUser || '').trim() || !d.hasMailPass)) {
+      title = '请先展开发件邮箱配置'
+    } else if (d.hasOwnSender || d.adminMailReady) {
+      title = '请先在上方设置并保存接收邮箱'
+    } else {
+      title = '管理员尚未配置发件邮箱，请稍后再试'
+    }
     wx.showToast({ title: title, icon: 'none' })
     return false
   },
@@ -155,6 +162,9 @@ Page({
     }
     // 普通用户只需设置接收邮箱，发件配置默认继承管理员；管理员负责维护全局默认发件邮箱
     if (d.isAdmin) {
+      if (!String(d.mailUser || '').trim()) {
+        wx.showToast({ title: '请先展开发件邮箱配置', icon: 'none' }); return
+      }
       if (!/^\S+@\S+\.\S+$/.test((d.mailUser || '').trim())) {
         wx.showToast({ title: '请输入正确的发件邮箱', icon: 'none' }); return
       }

@@ -13,8 +13,15 @@ Page({
   },
 
   onLoad: function () {
+    const self = this
     this._raw = {}
     this._expanded = {} // 任务历史默认全部折叠，用户点击分类标题再展开
+    this._authCb = function () { self.onShow() }
+    app.onAuthChange(this._authCb)
+  },
+
+  onUnload: function () {
+    if (this._authCb) app.offAuthChange(this._authCb)
   },
 
   onShow: function () {
