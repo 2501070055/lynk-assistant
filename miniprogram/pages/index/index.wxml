@@ -17,7 +17,7 @@
   <view wx:if="{{!logged}}" class="card offset-l ant-empty-login">
     <view class="ant-empty-icon"></view>
     <view class="card-title">请先完成微信登录</view>
-    <view class="card-sub" style="text-align:center">登录后即可查看控制台数据</view>
+    <view class="card-sub" style="text-align:center">登录后可查看控制台</view>
     <button class="btn btn-primary btn-block" style="margin-top:28rpx" bindtap="quickLogin">微信登录</button>
   </view>
 
@@ -161,7 +161,7 @@
         <view class="card-fold-head" bindtap="toggleDailyTasksFold" role="button" aria-expanded="{{dailyTasksExpanded}}">
           <view class="card-fold-main">
             <view class="card-title">每日任务</view>
-            <view class="card-sub">签到、分享、打卡与评论加精，可获得积分与成长值</view>
+            <view class="card-sub">签到 / 分享 / 打卡 / 评论，得积分与成长值</view>
           </view>
           <view class="fold-state">
             <text class="fold-text">{{dailyTasksExpanded ? '收起' : '展开'}}</text>
@@ -221,7 +221,7 @@
         <view class="card-fold-head" bindtap="toggleScheduleTasksFold" role="button" aria-expanded="{{scheduleTasksExpanded}}">
           <view class="card-fold-main">
             <view class="card-title">定时任务</view>
-            <view class="card-sub">云函数每天按各自设定的时间自动执行（约 10 分钟内触发）</view>
+            <view class="card-sub">每天按设定时间自动执行</view>
           </view>
           <view class="fold-state">
             <text class="fold-text">{{scheduleTasksExpanded ? '收起' : '展开'}}</text>

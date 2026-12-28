@@ -12,7 +12,7 @@
   <view wx:if="{{!logged}}" class="card offset-l ant-empty-login">
     <view class="ant-empty-icon"></view>
     <view class="card-title">请先完成微信登录</view>
-    <view class="card-sub" style="text-align:center">登录后即可查看各项任务历史记录</view>
+    <view class="card-sub" style="text-align:center">登录后可查看任务历史</view>
     <button class="btn btn-primary btn-block" style="margin-top:28rpx" bindtap="quickLogin">微信登录</button>
   </view>
 
@@ -28,7 +28,7 @@
     </view>
     <view wx:else class="card offset-r history-card">
       <view class="card-title">全部记录</view>
-      <view class="card-sub history-sub">各类任务最近 30 条记录，点击分类展开或收起</view>
+      <view class="card-sub history-sub">最近 30 条记录，点击分类展开</view>
       <history-panel
         wx:for="{{sections}}"
         wx:key="kind"

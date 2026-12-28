@@ -16,7 +16,7 @@
   <view wx:if="{{!logged}}" class="card offset-l ant-empty-login">
     <view class="ant-empty-icon"></view>
     <view class="card-title">请先完成微信登录</view>
-    <view class="card-sub" style="text-align:center">登录后即可配置领克账号</view>
+    <view class="card-sub" style="text-align:center">登录后可配置领克账号</view>
     <button class="btn btn-primary btn-block" style="margin-top:28rpx" bindtap="quickLogin">微信登录</button>
   </view>
 
@@ -26,7 +26,7 @@
       <view class="row-between">
         <view>
           <view class="card-title">电脑软件同步绑定</view>
-          <view class="card-sub">输入电脑软件生成的绑定码，按当前微信身份接收凭据</view>
+          <view class="card-sub">输入电脑软件生成的绑定码</view>
         </view>
         <button class="btn btn-default" bindtap="goBind">去绑定</button>
       </view>
@@ -69,7 +69,7 @@
         <view class="fold-guide-head" bindtap="toggleSmsGuide" role="button" aria-expanded="{{smsGuideExpanded}}">
           <text>{{smsGuideExpanded ? '收起滑块操作说明' : '查看滑块操作说明'}}</text>
         </view>
-        <view wx:if="{{smsGuideExpanded}}" class="hint">个人主体小程序不能内嵌验证页。点上方按钮后链接会复制到剪贴板，用手机浏览器打开完成滑块，成功后结果自动复制，回到本页点「粘贴滑块结果」。</view>
+        <view wx:if="{{smsGuideExpanded}}" class="hint">个人主体不能内嵌验证页：复制链接 → 手机浏览器完成滑块并复制结果 → 回本页点「粘贴滑块结果」</view>
 
         <view class="btn-row" wx:if="{{captchaUrl}}">
           <button class="btn btn-default" bindtap="copyCaptchaLink">复制验证链接</button>
@@ -88,7 +88,7 @@
         <view wx:if="{{geetestText}}" class="hint">已填入验证结果 {{geetestCharCount}} 字符</view>
 
         <view class="ant-divider">② 发送短信验证码</view>
-        <view class="card-sub">滑块通过后发到手机，需先完成上方滑块</view>
+        <view class="card-sub">完成上方滑块后发送验证码</view>
         <button class="btn btn-default btn-block" bindtap="sendSms" disabled="{{busy || !geetestText || mobile.length < 11}}">{{smsSending ? '发送中…' : (smsSent ? '重新发送验证码' : '发送验证码')}}</button>
         <view wx:if="{{smsSent}}" class="ant-alert ant-alert-success">验证码已发送至 {{mobileMask}}，请注意查收</view>
 
@@ -103,7 +103,7 @@
     <block wx:if="{{loginMode === 'har'}}">
       <view class="card">
         <view class="card-title">导入登录凭据（APP / 小程序）</view>
-        <view class="card-sub">APP / 小程序 HAR，或直接粘贴 token；自动识别并续期</view>
+        <view class="card-sub">APP / 小程序 HAR 或 token，自动识别续期</view>
 
         <button class="btn btn-default btn-block btn-wrap" style="margin-top:20rpx" bindtap="chooseHarFile"><text class="btn-wrap-text">选择 HAR 文件（从聊天导入）</text></button>
         <view class="ant-divider">或粘贴 HAR 文本</view>
@@ -177,7 +177,7 @@
 
     <view class="card">
       <button class="btn btn-default btn-block" bindtap="goConsole" disabled="{{!configured}}">去控制台</button>
-      <view class="hint" style="text-align:center">所有凭据仅存于你的云开发环境，其他微信号无法读取</view>
+      <view class="hint" style="text-align:center">凭据仅存于你的云开发环境，其他微信号不可读</view>
     </view>
   </block>
 </view>

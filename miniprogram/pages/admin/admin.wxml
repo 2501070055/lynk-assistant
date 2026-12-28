@@ -14,7 +14,7 @@
   </view>
   <view wx:elif="{{denied}}" class="card offset-l">
     <view class="card-title">仅管理员可访问</view>
-    <view class="card-sub">请使用管理员微信账号登录后再进入；普通用户可返回「我的」页使用任务授权。</view>
+    <view class="card-sub">请用管理员微信登录后进入</view>
   </view>
   <block wx:else>
     <!-- 统一吸顶头部：工具条 + 四 Tab + 搜索框同容器，避免重叠与空白 -->
@@ -109,7 +109,7 @@
         <view class="board-row"><text>今日待发合集邮件</text><text>{{board.mail.batchPending}} 人</text></view>
         <view class="board-row"><text>今日授权到期提醒</text><text>{{board.mail.authLowSentToday}} 封</text></view>
         <block wx:if="{{board.mail.recent.length > 0}}">
-          <view class="board-subtitle">最近合集发信（今天与昨天全部 · 共 {{board.mail.recent.length}} 封）</view>
+          <view class="board-subtitle">最近合集发信（共 {{board.mail.recent.length}} 封）</view>
           <view class="mail-row" wx:for="{{pageMailRows}}" wx:key="index">
             <view class="mail-row-head">
               <text class="board-recent-mobile">{{item.mobile}}</text>
@@ -272,7 +272,7 @@
           <view class="btn-row">
             <button class="btn btn-default btn-block" bindtap="saveAdUnit" loading="{{savingAdUnit}}">保存广告位 ID</button>
           </view>
-          <view class="hint">用户完整观看广告后授权 +3 天，每天最多 5 次（超出不再增加），可累加。未配置时用户只能走「申请授权」。</view>
+          <view class="hint">看广告 +3 天，每天最多 5 次，可累加；未配置时仅可申请授权</view>
         </view>
       </view>
     </view>

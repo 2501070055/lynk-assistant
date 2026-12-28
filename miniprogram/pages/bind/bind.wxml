@@ -12,7 +12,7 @@
   <view wx:if="{{!logged}}" class="card offset-l ant-empty-login">
     <view class="ant-empty-icon"></view>
     <view class="card-title">请先完成微信登录</view>
-    <view class="card-sub" style="text-align:center">绑定码只关联当前微信身份，登录后即可使用</view>
+    <view class="card-sub" style="text-align:center">绑定码仅关联当前微信身份</view>
     <button class="btn btn-primary btn-block" style="margin-top:28rpx" bindtap="goMine">前往「我的」登录</button>
   </view>
 
@@ -28,12 +28,12 @@
         <view class="ant-kv"><text class="ant-kv-k">绑定时间</text><text class="ant-kv-v">{{bindStatus.boundAtText || '-'}}</text></view>
         <button class="btn btn-default btn-block" style="margin-top:20rpx" bindtap="unbind" loading="{{unbinding}}">解除设备绑定</button>
       </block>
-      <view wx:else class="card-sub" style="margin-top:12rpx">尚未绑定电脑设备，可在下方输入电脑软件显示的绑定码。</view>
+      <view wx:else class="card-sub" style="margin-top:12rpx">尚未绑定，在下方输入绑定码</view>
     </view>
 
     <view class="card">
       <view class="card-title">输入绑定码</view>
-      <view class="card-sub">在电脑软件生成 8 位绑定码后，在此输入并同意隐私说明</view>
+      <view class="card-sub">输入电脑软件生成的 8 位绑定码</view>
       <input class="input bind-code-input" maxlength="8" placeholder="8 位绑定码（不区分大小写）"
              value="{{code}}" bindinput="onCode" disabled="{{submitting}}" />
       <view class="bind-switch" bindtap="toggleReplace">
