@@ -125,12 +125,19 @@ Page({
     return true
   },
 
+  // 邮件未就绪时的准确提示：区分「本人没填接收邮箱」与「管理员尚未配默认发件」
+  showMailNotReady: function () {
+    const d = this.data
+    const title = (!String(d.notifyEmail || '').trim() || d.hasOwnSender || d.adminMailReady)
+      ? '请先在上方设置并保存接收邮箱'
+      : '管理员尚未配置发件邮箱，请稍后再试'
+    wx.showToast({ title: title, icon: 'none' })
+    return false
+  },
+
   // 邮件类监听的统一前置校验：接收邮箱 + 有效发件配置（自有或管理员默认）齐全
   requireMailConfigured: function () {
-    if (!this.data.mailConfigured) {
-      wx.showToast({ title: '请先在上方设置并保存接收邮箱', icon: 'none' })
-      return false
-    }
+    if (!this.data.mailConfigured) return this.showMailNotReady()
     return true
   },
 
@@ -192,7 +199,7 @@ Page({
   testMail: function () {
     if (!this.requireLogin()) return
     if (!this.data.mailConfigured) {
-      wx.showToast({ title: '请先在上方设置并保存接收邮箱', icon: 'none' }); return
+      this.showMailNotReady(); return
     }
     app.requestPrivacyConsent('发送测试邮件').then(function (ok) {
       if (!ok) return
@@ -212,7 +219,7 @@ Page({
     const self = this
     // 开启前要求接收邮箱 + 有效发件配置（自有或继承管理员）齐全，否则邮件发不出去
     if (!this.data.notifyOnScheduleBatch && !this.data.mailConfigured) {
-      wx.showToast({ title: '请先在上方设置并保存接收邮箱', icon: 'none' }); return
+      this.showMailNotReady(); return
     }
     const next = !this.data.notifyOnScheduleBatch
     this.setData({ scheduleBatchSwitching: true })

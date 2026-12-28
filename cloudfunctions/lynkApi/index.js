@@ -44,11 +44,20 @@ function formatErrorArgs(args) {
     try { return JSON.stringify(v) } catch (e) { return String(v) }
   }).join(' ').trim()
 }
+function redactMobile(v) {
+  const s = String(v || '').trim()
+  return /^1[3-9]\d{9}$/.test(s) ? s.slice(0, 3) + '****' + s.slice(7) : '[PHONE]'
+}
 function redactErrorText(s) {
   return String(s || '')
     .replace(/(CA_[A-Za-z0-9._-]{16,})/g, '[TOKEN]')
     .replace(/(eyJ[A-Za-z0-9._-]{16,})/g, '[TOKEN]')
     .replace(/("(?:token|refreshToken|mailPass|password|authorizationCode)"\s*:\s*")[^"]{8,}(")/gi, '$1[REDACTED]$2')
+    // 管理员日志看板仅展示脱敏手机号，错误正文同样不得出现明文手机号或接收邮箱
+    .replace(/("(?:mobile|phone|notifyEmail)"\s*:\s*")([^"]*)(")/gi, function (m, a, v, c) {
+      return a + (/@/.test(v) ? '[EMAIL]' : redactMobile(v)) + c
+    })
+    .replace(/\b1[3-9]\d{9}\b/g, '[MOBILE]')
 }
 logger.setErrorSink(function (tag, args) {
   const text = redactErrorText(formatErrorArgs(args))
@@ -1157,11 +1166,14 @@ async function route(event, context) {
   }
 }
 
-// 统一出口：无论正常返回、定时触发还是异常，都先把本次采集到的错误日志落库
+// 统一出口：无论正常返回、定时触发还是异常，都先把本次采集到的错误日志落库；
+// 落库本身绝不能覆盖或阻断主流程返回值。
 exports.main = async function (event, context) {
   try {
     return await route(event, context)
   } finally {
-    await flushErrorLogs()
+    try { await flushErrorLogs() } catch (e) {
+      console.warn('[lynkApi][errorlog] flush fail', e && e.message)
+    }
   }
 }

@@ -11,7 +11,7 @@ Page({
     logged: false,
     splashShow: false,
     openidMask: '',
-    version: '3.2.6',
+    version: '3.2.7',
     logging: false,
 
     // ===== 授权（普通用户）=====
@@ -50,7 +50,7 @@ Page({
     const self = this
     this.setData({
       logged: !!(app.globalData && app.globalData.logged),
-      version: (app.globalData && app.globalData.version) || '3.2.6',
+      version: (app.globalData && app.globalData.version) || '3.2.7',
       openidMask: this.maskOpenid(app.globalData && app.globalData.openid),
       consentGiven: app.hasPrivacyConsent()
     })
