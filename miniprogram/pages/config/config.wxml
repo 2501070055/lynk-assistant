@@ -26,7 +26,7 @@
       <view class="row-between">
         <view>
           <view class="card-title">电脑软件同步绑定</view>
-          <view class="card-sub">输入电脑软件生成的绑定码</view>
+          <view class="card-sub">输入绑定码</view>
         </view>
         <button class="btn btn-default" bindtap="goBind">去绑定</button>
       </view>
@@ -69,7 +69,7 @@
         <view class="fold-guide-head" bindtap="toggleSmsGuide" role="button" aria-expanded="{{smsGuideExpanded}}">
           <text>{{smsGuideExpanded ? '收起滑块操作说明' : '查看滑块操作说明'}}</text>
         </view>
-        <view wx:if="{{smsGuideExpanded}}" class="hint">个人主体不能内嵌验证页：复制链接 → 手机浏览器完成滑块并复制结果 → 回本页点「粘贴滑块结果」</view>
+        <view wx:if="{{smsGuideExpanded}}" class="hint">复制链接 → 浏览器完成滑块并复制结果 → 回本页点「粘贴滑块结果」</view>
 
         <view class="btn-row" wx:if="{{captchaUrl}}">
           <button class="btn btn-default" bindtap="copyCaptchaLink">复制验证链接</button>
@@ -88,7 +88,7 @@
         <view wx:if="{{geetestText}}" class="hint">已填入验证结果 {{geetestCharCount}} 字符</view>
 
         <view class="ant-divider">② 发送短信验证码</view>
-        <view class="card-sub">完成上方滑块后发送验证码</view>
+        <view class="card-sub">完成滑块后发送</view>
         <button class="btn btn-default btn-block" bindtap="sendSms" disabled="{{busy || !geetestText || mobile.length < 11}}">{{smsSending ? '发送中…' : (smsSent ? '重新发送验证码' : '发送验证码')}}</button>
         <view wx:if="{{smsSent}}" class="ant-alert ant-alert-success">验证码已发送至 {{mobileMask}}，请注意查收</view>
 
@@ -103,7 +103,7 @@
     <block wx:if="{{loginMode === 'har'}}">
       <view class="card">
         <view class="card-title">导入登录凭据（APP / 小程序）</view>
-        <view class="card-sub">APP / 小程序 HAR 或 token，自动识别续期</view>
+        <view class="card-sub">支持 HAR / token</view>
 
         <button class="btn btn-default btn-block btn-wrap" style="margin-top:20rpx" bindtap="chooseHarFile"><text class="btn-wrap-text">选择 HAR 文件（从聊天导入）</text></button>
         <view class="ant-divider">或粘贴 HAR 文本</view>
@@ -148,7 +148,7 @@
               <view wx:else class="har-box har-box-empty">暂无内容</view>
             </block>
             <view class="ant-alert ant-alert-info config-tip">
-              支持 APP / 小程序登录 HAR 或直接粘贴 token。每次执行前先探测签发形态：带 bearer 按 APP 路径，裸 token 按小程序路径；失效时用 refreshToken 自动续期并按新形态继续。
+              支持 HAR 或 token，自动识别并续期。
             </view>
           </view>
         </view>
@@ -177,7 +177,7 @@
 
     <view class="card">
       <button class="btn btn-default btn-block" bindtap="goConsole" disabled="{{!configured}}">去控制台</button>
-      <view class="hint" style="text-align:center">凭据仅存于你的云开发环境，其他微信号不可读</view>
+      <view class="hint" style="text-align:center">凭据仅存于本人云开发环境</view>
     </view>
   </block>
 </view>

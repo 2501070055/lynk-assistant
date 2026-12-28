@@ -9,9 +9,9 @@ function fmtTime(ts) {
 
 // 任务键与展示信息
 var TASK_META = {
-  sign: { name: '每日签到', desc: '执行签到，领取能量体/Co积分/补签卡' },
-  share: { name: '文章分享', desc: '分享文章，完成后能量体 +5' },
-  push: { name: '消息推送', desc: '定时执行后发送结果邮件到接收邮箱' }
+  sign: { name: '每日签到', desc: '签到领积分与补签卡' },
+  share: { name: '文章分享', desc: '分享得能量体 +5' },
+  push: { name: '消息推送', desc: '定时发送结果邮件' }
 }
 
 function taskMeta(key) {

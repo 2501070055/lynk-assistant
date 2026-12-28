@@ -23,7 +23,7 @@
   <block wx:if="{{logged}}">
     <view class="card offset-r">
       <view class="card-title">接收邮箱</view>
-      <view class="card-sub">接收任务报告与合集邮件</view>
+      <view class="card-sub">接收任务邮件</view>
       <input class="input" type="text" placeholder="例如 yourname@qq.com"
              value="{{notifyEmail}}" data-field="notifyEmail" bindinput="onInput" />
       <view class="btn-row" style="margin-top:20rpx">
@@ -42,7 +42,7 @@
         <view class="fold-arrow {{senderExpanded ? 'open' : ''}}"></view>
       </view>
       <view wx:if="{{senderExpanded}}" class="fold-body">
-        <view class="card-sub">所有人默认发件；自有配置优先</view>
+        <view class="card-sub">全局默认，自有优先</view>
         <input class="input" type="text" placeholder="发件邮箱 例如 xxx@qq.com"
                value="{{mailUser}}" data-field="mailUser" bindinput="onInput" />
         <input class="input" type="text" placeholder="邮箱授权码{{hasMailPass ? '（已保存，留空则不修改）' : ''}}"
@@ -64,7 +64,7 @@
         <view class="fold-arrow {{senderExpanded ? 'open' : ''}}"></view>
       </view>
       <view wx:if="{{senderExpanded}}" class="fold-body">
-        <view class="card-sub">管理员统一配置，填上方接收邮箱即可</view>
+        <view class="card-sub">填上方接收邮箱即可</view>
         <view class="hint">当前发件：{{mailUser || '管理员尚未配置发件邮箱'}}</view>
       </view>
     </view>
@@ -74,7 +74,7 @@
       <view class="row-between ant-card-head">
         <view class="ant-card-head-title">
           <view class="card-title">定时任务合集监听</view>
-          <view class="card-sub">当天任务跑完发一封汇总邮件，内容见下方</view>
+          <view class="card-sub">任务跑完发一封汇总</view>
         </view>
         <view class="ui-switch-hit" bindtap="toggleNotifyScheduleBatch" role="switch" aria-checked="{{notifyOnScheduleBatch}}"><view class="ui-switch {{notifyOnScheduleBatch ? 'on' : ''}}"><view class="ui-switch-knob"></view></view></view>
       </view>
@@ -86,7 +86,7 @@
         <view class="fold-arrow {{scheduleTasksExpanded ? 'open' : ''}}"></view>
       </view>
       <view wx:if="{{scheduleTasksExpanded}}" class="fold-body">
-      <view class="hint">仅影响汇总邮件内容；执行时间在控制台修改</view>
+      <view class="hint">仅决定邮件内容</view>
       <view class="task-row">
         <view class="task-row-head">
           <view class="task-row-title">签到信息</view>

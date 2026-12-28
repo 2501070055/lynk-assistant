@@ -16,7 +16,7 @@
     <view class="row-between">
       <view>
         <view class="card-title">微信登录</view>
-        <view class="card-sub">{{logged ? '身份：' + openidMask : '登录后配置账号与查看状态'}}</view>
+        <view class="card-sub">{{logged ? '身份：' + openidMask : '登录后可配置账号'}}</view>
       </view>
       <text class="ant-tag {{logged ? 'ant-tag-success' : ''}}">{{logged ? '已登录' : '未登录'}}</text>
     </view>
@@ -42,11 +42,11 @@
     <view class="auth-expire" wx:if="{{auth && auth.expireAt}}">有效期至 {{auth.expireAtText}}</view>
     <view class="hint">{{authHint}}</view>
     <view class="fold-guide-head" wx:if="{{auth && !isAdmin}}" bindtap="toggleAuthDetail" role="button" aria-expanded="{{authDetailExpanded}}">
-      <text>{{authDetailExpanded ? '收起天数构成与授权范围' : '查看天数构成与授权范围'}}</text>
+      <text>{{authDetailExpanded ? '收起天数构成' : '查看天数构成'}}</text>
     </view>
     <block wx:if="{{authDetailExpanded}}">
       <view class="auth-expire" wx:if="{{auth && !isAdmin}}">免费 {{auth.freeDays}} 天 + 管理员授权 {{auth.grantedDays}} 天 + 看广告 {{auth.adDays}} 天（免费与广告天数永久保留）</view>
-      <view class="hint">授权范围：每日任务与定时任务；未授权不可用</view>
+      <view class="hint">仅用于每日与定时任务</view>
     </block>
 
     <!-- 广告次数提醒：每天最多 5 次，每次 +3 天 -->
@@ -67,7 +67,7 @@
     <view class="row-between">
       <view>
         <view class="card-title">授权管理（管理员）</view>
-        <view class="card-sub">授权、记录与广告位配置</view>
+        <view class="card-sub">授权、记录与配置</view>
       </view>
       <text class="ant-tag ant-tag-success">无需授权</text>
     </view>
@@ -88,7 +88,7 @@
     <view class="row-between ant-card-head">
       <view class="ant-card-head-title">
         <view class="card-title">自助注销</view>
-        <view class="card-sub">删除凭据、状态、历史与通知配置</view>
+        <view class="card-sub">删除账号数据与配置</view>
       </view>
       <text class="ant-tag ant-tag-error">不可恢复</text>
     </view>
@@ -103,13 +103,13 @@
     <view class="decl-head" bindtap="goDeclaration" role="button">
       <view class="decl-head-main">
         <view class="card-title">使用声明与隐私说明</view>
-        <view class="decl-head-sub">{{consentGiven ? '已同意' : '未同意'}} · 查看条款与撤回入口</view>
+        <view class="decl-head-sub">{{consentGiven ? '已同意' : '未同意'}} · 查看条款</view>
       </view>
       <text class="decl-entry-arrow">›</text>
     </view>
   </view>
 
-  <view class="foot-note">登录凭据按微信身份隔离存储 · 运营者仅见脱敏信息</view>
+  <view class="foot-note">凭据按微信隔离，仅见脱敏信息</view>
 </view>
 
 <!-- ===== 申请授权弹窗 ===== -->

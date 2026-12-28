@@ -97,8 +97,8 @@ Page({
         authLoading: false,
         authStatusText: isAdmin ? '无需授权' : (auth && auth.active ? (auth.onFreeTrial ? '免费试用中' : '已授权') : '已到期'),
         authHint: isAdmin ? '管理员账号可无限使用每日任务与定时任务' : (auth && auth.active
-          ? (auth.onFreeTrial ? '免费试用期，到期后每日任务与定时任务将不可用，可申请授权或看广告' : '授权有效期内，可正常使用每日任务与定时任务')
-          : '授权已到期，每日任务与定时任务均不可使用，申请授权或看广告后可继续')
+          ? (auth.onFreeTrial ? '免费试用中，到期后可申请授权或看广告' : '授权有效期内，可正常使用')
+          : '已到期，申请授权或看广告后继续')
       })
     }).catch(function (e) {
       self.setData({ authLoading: false })

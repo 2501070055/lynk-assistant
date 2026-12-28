@@ -28,7 +28,7 @@
     </view>
     <view wx:else class="card offset-r history-card">
       <view class="card-title">全部记录</view>
-      <view class="card-sub history-sub">最近 30 条记录，点击分类展开</view>
+      <view class="card-sub history-sub">点分类展开</view>
       <history-panel
         wx:for="{{sections}}"
         wx:key="kind"
@@ -43,5 +43,5 @@
     </view>
   </block>
 
-  <view class="foot-note">历史记录按微信身份隔离存储</view>
+  <view class="foot-note">历史按微信隔离</view>
 </view>

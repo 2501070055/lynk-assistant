@@ -47,7 +47,7 @@
       <view class="card-fold-head" bindtap="toggleNoticeFold" role="button" aria-expanded="{{noticeExpanded}}">
         <view class="card-fold-main">
           <view class="card-title">公告</view>
-          <view class="card-sub">{{notice.content ? '有最新公告，点击展开查看' : '暂无公告'}}</view>
+          <view class="card-sub">{{notice.content ? '点击查看' : '暂无公告'}}</view>
         </view>
         <view class="fold-state">
           <text class="fold-text">{{noticeExpanded ? '收起' : '展开'}}</text>
@@ -79,7 +79,7 @@
         <view class="qqgroup-main" wx:if="{{!qqGroupEditing}}">
           <view class="card-title">QQ 群号</view>
           <text wx:if="{{qqGroup.qqGroup}}" class="card-sub qqgroup-value" user-select="true" bindtap="copyQQGroup" role="button">{{qqGroup.qqGroup}}</text>
-          <text wx:else class="card-sub">管理员尚未设置 QQ 群号</text>
+          <text wx:else class="card-sub">尚未设置</text>
         </view>
         <view class="qqgroup-main" wx:else>
           <view class="card-title">编辑 QQ 群号</view>
@@ -184,7 +184,7 @@
         <view class="card-fold-head" bindtap="toggleDailyTasksFold" role="button" aria-expanded="{{dailyTasksExpanded}}">
           <view class="card-fold-main">
             <view class="card-title">每日任务</view>
-            <view class="card-sub">签到 / 分享 / 打卡 / 评论，得积分与成长值</view>
+            <view class="card-sub">完成得积分与成长值</view>
           </view>
           <view class="fold-state">
             <text class="fold-text">{{dailyTasksExpanded ? '收起' : '展开'}}</text>
@@ -222,7 +222,7 @@
 
       <!-- 任务进度 -->
       <view class="card offset-l">
-        <view class="section-title"><text>任务进度</text><text class="hint" style="margin:0">来自账号任务中心</text></view>
+        <view class="section-title"><text>任务进度</text><text class="hint" style="margin:0">账号任务</text></view>
         <view wx:if="{{tasks.length === 0}}" class="empty">登录后即可查看任务进度</view>
         <view wx:for="{{tasks}}" wx:key="name" class="task-progress-item">
           <view class="row-between">
@@ -244,7 +244,7 @@
         <view class="card-fold-head" bindtap="toggleScheduleTasksFold" role="button" aria-expanded="{{scheduleTasksExpanded}}">
           <view class="card-fold-main">
             <view class="card-title">定时任务</view>
-            <view class="card-sub">每天按设定时间自动执行</view>
+            <view class="card-sub">定时自动执行</view>
           </view>
           <view class="fold-state">
             <text class="fold-text">{{scheduleTasksExpanded ? '收起' : '展开'}}</text>

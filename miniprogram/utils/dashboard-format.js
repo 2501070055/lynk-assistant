@@ -27,8 +27,8 @@ const SCHEDULE_TASKS = [
   { kind: 'share', label: '定时分享', hour: 'shareHour', minute: 'shareMinute', enabled: 'shareEnabled', defHour: 9, defMinute: 0, def: '09:00', desc: '' },
   { kind: 'partner', label: '定时打卡', hour: 'partnerHour', minute: 'partnerMinute', enabled: 'partnerEnabled', defHour: 10, defMinute: 0, def: '10:00', desc: '' },
   { kind: 'comment', label: '定时评论', hour: 'commentHour', minute: 'commentMinute', enabled: 'commentEnabled', defHour: 11, defMinute: 0, def: '11:00', desc: '' },
-  { kind: 'supplement', label: '定时补签', hour: 'supplementHour', minute: 'supplementMinute', enabled: 'supplementEnabled', defHour: 12, defMinute: 0, def: '12:00', desc: '每天自动补签最近的一天漏签（需有补签卡）' },
-  { kind: 'coupon', label: '定时领券', hour: 'couponHour', minute: 'couponMinute', enabled: 'couponEnabled', defHour: 13, defMinute: 0, def: '13:00', desc: '每天自动领取领券中心免费券，跳过积分券' }
+  { kind: 'supplement', label: '定时补签', hour: 'supplementHour', minute: 'supplementMinute', enabled: 'supplementEnabled', defHour: 12, defMinute: 0, def: '12:00', desc: '自动补最近漏签（需补签卡）' },
+  { kind: 'coupon', label: '定时领券', hour: 'couponHour', minute: 'couponMinute', enabled: 'couponEnabled', defHour: 13, defMinute: 0, def: '13:00', desc: '自动领免费券，跳过积分券' }
 ]
 function scheduleMeta(kind) {
   for (let i = 0; i < SCHEDULE_TASKS.length; i++) {
@@ -287,7 +287,7 @@ function buildTaskRows(s) {
   rows.push({
     kind: 'share',
     title: '文章分享',
-    desc: s.shareText || '完成后可获得 Co 积分',
+    desc: s.shareText || '可得 Co 积分',
     doneText: shareTask.ok ? ('完成于 ' + (shareTask.day || '')) : '',
     buttonClass: s.shareDone ? 'btn-done' : 'btn-default',
     buttonText: s.shareDone ? '已完成' : (s.sharing ? '分享中' : '分享'),
@@ -298,7 +298,7 @@ function buildTaskRows(s) {
   rows.push({
     kind: 'partner',
     title: '领地伙伴打卡',
-    desc: s.partnerText || '完成后可获得能量体',
+    desc: s.partnerText || '可得能量体',
     doneText: partnerTask.ok ? ('完成于 ' + (partnerTask.day || '')) : '',
     buttonClass: s.partnerDone ? 'btn-done' : 'btn-default',
     buttonText: s.partnerDone ? '已完成' : (s.partnering ? '打卡中' : '打卡'),
@@ -310,7 +310,7 @@ function buildTaskRows(s) {
     kind: 'comment',
     title: '评论加精任务-发布优质评论被加精',
     demoNote: '评论为内置随机示例文案，仅用于流程演示',
-    desc: s.commentText || '完成后可能获得能量体',
+    desc: s.commentText || '可能得能量体',
     doneText: commentTask.ok ? ('完成于 ' + (commentTask.day || '')) : '',
     buttonClass: s.commentDone ? 'btn-done' : 'btn-default',
     buttonText: s.commentDone ? '已完成' : (s.commenting ? '评论中' : '评论'),
@@ -327,7 +327,7 @@ function buildTaskRows(s) {
   rows.push({
     kind: 'supplement',
     title: '一键补签',
-    desc: s.supplementText || '自动补签最近漏签的一天（消耗 1 张补签卡）',
+    desc: s.supplementText || '补最近漏签（耗 1 张卡）',
     desc2: (s.missedCount > 0 && s.latestMissed)
       ? ('本月漏签 ' + s.missedCount + ' 天 · 最近漏签 ' + (s.latestMissedText || s.latestMissed)) : '',
     doneText: suppDone,
@@ -345,7 +345,7 @@ function buildTaskRows(s) {
   rows.push({
     kind: 'coupon',
     title: '领券中心',
-    desc: s.couponText || '仅领取免费券，自动跳过 Co 积分券',
+    desc: s.couponText || '仅领免费券，跳过积分券',
     doneText: couponDone,
     buttonClass: 'btn-default',
     buttonText: s.couponClaiming ? '领取中' : '一键领取',

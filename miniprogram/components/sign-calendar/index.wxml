@@ -3,7 +3,7 @@
   <view class="row-between">
     <view>
       <view class="card-title">签到日历</view>
-      <view class="card-sub">点击漏签日期可补签</view>
+      <view class="card-sub">点漏签日补签</view>
     </view>
     <text class="ant-tag {{missedCount > 0 ? 'ant-tag-error' : 'ant-tag-success'}}">已签 {{signedCount}} · 漏签 {{missedCount}}</text>
   </view>
@@ -44,6 +44,6 @@
       <view class="cal-legend-item"><view class="cal-legend-dot is-missed"></view><text>漏签可补</text></view>
       <view class="cal-legend-item"><view class="cal-legend-dot is-today"></view><text>今日</text></view>
     </view>
-    <view class="hint">漏签日点击补签（消耗 1 张卡，需确认）；「一键补签」自动补最近一天</view>
+    <view class="hint">补签耗 1 张卡，一键补最近一天</view>
   </block>
 </view>
