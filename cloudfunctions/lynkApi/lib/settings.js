@@ -34,7 +34,7 @@ async function getNotice(oid) {
   return {
     content: (doc && doc.content) || '',
     updatedAt: (doc && doc.updatedAt) || 0,
-    canEdit: devList.indexOf(oid) >= 0
+    canEdit: devList.indexOf(oid) >= 0 || (await isAdmin(oid))
   }
 }
 
@@ -42,7 +42,9 @@ async function saveNotice(oid, content) {
   const doc = await getNoticeDoc()
   const devList = (doc && Array.isArray(doc.devOpenids) && doc.devOpenids.length)
     ? doc.devOpenids : DEFAULT_DEV_OPENIDS
-  if (devList.indexOf(oid) < 0) return fail('仅开发者可以编辑公告', 'NO_PERMISSION')
+  // 与 QQ 群号一致：公告白名单或管理员均可编辑，避免「看得到按钮却无权限」
+  const canEdit = devList.indexOf(oid) >= 0 || (await isAdmin(oid))
+  if (!canEdit) return fail('仅管理员可以编辑公告', 'NO_PERMISSION')
   const text = String(content == null ? '' : content).slice(0, 2000)
   const patch = {
     content: text,

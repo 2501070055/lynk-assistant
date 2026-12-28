@@ -719,7 +719,8 @@ Page({
     if (!text) { wx.showToast({ title: '暂无可复制内容', icon: 'none' }); return }
     wx.setClipboardData({
       data: text,
-      success: function () { wx.showToast({ title: '已复制', icon: 'success' }) }
+      success: function () { wx.showToast({ title: '已复制', icon: 'success' }) },
+      fail: function () { wx.showToast({ title: '复制失败，请长按内容复制', icon: 'none' }) }
     })
   },
 

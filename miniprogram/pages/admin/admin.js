@@ -234,7 +234,8 @@ Page({
     const text = logs.map(function (l) { return l.line || (l.timeText + ' ' + l.tag + ' ' + l.text) }).join('\n').slice(0, 100000)
     wx.setClipboardData({
       data: text,
-      success: function () { wx.showToast({ title: '已复制 ' + logs.length + ' 条错误日志', icon: 'success' }) }
+      success: function () { wx.showToast({ title: '已复制 ' + logs.length + ' 条错误日志', icon: 'success' }) },
+      fail: function () { wx.showToast({ title: '复制失败，请长按日志复制', icon: 'none' }) }
     })
   },
   applyMailPage: function () {
@@ -281,7 +282,8 @@ Page({
     if (!note) { wx.showToast({ title: '暂无备注', icon: 'none' }); return }
     wx.setClipboardData({
       data: note,
-      success: function () { wx.showToast({ title: '备注已复制', icon: 'success' }) }
+      success: function () { wx.showToast({ title: '备注已复制', icon: 'success' }) },
+      fail: function () { wx.showToast({ title: '复制失败，请长按备注复制', icon: 'none' }) }
     })
   },
   loadAdminUsers: function () {

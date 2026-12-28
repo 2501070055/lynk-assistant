@@ -55,14 +55,14 @@
         </view>
       </view>
       <view wx:if="{{noticeExpanded}}" class="fold-body">
-        <view class="row-between" wx:if="{{notice.canEdit && !noticeEditing}}">
+        <view class="row-between" wx:if="{{(notice.canEdit || qqGroup.canEdit) && !noticeEditing}}">
           <text></text>
           <text class="ant-link" bindtap="editNotice">编辑</text>
         </view>
         <block wx:if="{{noticeEditing}}">
           <textarea class="input textarea notice-editor" placeholder="输入公告内容（最多 2000 字）" maxlength="2000" value="{{noticeDraft}}" bindinput="onNoticeInput" auto-height />
           <view class="btn-row" style="margin-top:20rpx">
-            <button class="btn btn-primary" bindtap="saveNotice">保存</button>
+            <button class="btn btn-primary" bindtap="saveNotice" disabled="{{noticeSaving}}">{{noticeSaving ? '保存中' : '保存'}}</button>
             <button class="btn btn-default" bindtap="cancelNotice">取消</button>
           </view>
         </block>

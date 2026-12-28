@@ -134,6 +134,7 @@ Page({
     notice: { content: '', canEdit: false, updatedAt: 0 },
     noticeEditing: false,
     noticeDraft: '',
+    noticeSaving: false,
     // QQ 群号：公告下方，所有人可一键复制，管理员可编辑
     qqGroup: { qqGroup: '', canEdit: false, updatedAt: 0 },
     qqGroupEditing: false,
@@ -359,27 +360,32 @@ Page({
   },
   editNotice: function () {
     const n = this.data.notice || {}
-    if (!n.canEdit) return
+    const q = this.data.qqGroup || {}
+    if (!n.canEdit && !q.canEdit) return
     this.setData({ noticeEditing: true, noticeExpanded: true, noticeDraft: n.content || '' })
   },
   onNoticeInput: function (e) {
     this.setData({ noticeDraft: e.detail.value })
   },
   cancelNotice: function () {
+    if (this.data.noticeSaving) return
     this.setData({ noticeEditing: false, noticeDraft: '' })
   },
   saveNotice: function () {
     const self = this
+    if (this.data.noticeSaving) return
     const content = this.data.noticeDraft || ''
-    wx.showLoading({ title: '保存中…' })
+    this.setData({ noticeSaving: true })
+    wx.showLoading({ title: '保存中…', mask: true })
     api.saveNotice(content).then(function () {
       wx.hideLoading()
       self._invalidateDashboard()
-      self.setData({ noticeEditing: false, noticeDraft: '' })
+      self.setData({ noticeSaving: false, noticeEditing: false, noticeDraft: '' })
       wx.showToast({ title: '公告已保存', icon: 'success' })
       self.loadNotice()
     }).catch(function (e) {
       wx.hideLoading()
+      self.setData({ noticeSaving: false })
       wx.showToast({ title: (e && e.msg) || '保存失败', icon: 'none' })
     })
   },
@@ -418,7 +424,8 @@ Page({
     if (!text) { wx.showToast({ title: '尚未设置 QQ 群号', icon: 'none' }); return }
     wx.setClipboardData({
       data: text,
-      success: function () { wx.showToast({ title: '已复制 QQ 群号', icon: 'success' }) }
+      success: function () { wx.showToast({ title: '已复制 QQ 群号', icon: 'success' }) },
+      fail: function () { wx.showToast({ title: '复制失败，请长按群号复制', icon: 'none' }) }
     })
   },
 
