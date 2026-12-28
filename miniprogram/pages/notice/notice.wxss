@@ -10,6 +10,13 @@
 /* 最近发送时间：等宽数字 */
 .hint.mono { font-family: var(--font-num); font-size: 21rpx; color: var(--faint); }
 
+/* ===== 折叠：发件邮箱配置（默认收起，接收邮箱不折叠） ===== */
+.sender-fold-head { margin-top: 0; border-top: none; }
+.sender-fold-summary {
+  font-size: 20rpx; color: var(--faint); font-weight: 400;
+  margin-left: 14rpx; font-family: var(--font-num);
+}
+
 /* ===== 折叠：合集下四个定时任务 ===== */
 .sub-fold-head {
   display: flex; align-items: center; justify-content: space-between;

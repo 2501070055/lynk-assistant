@@ -1,7 +1,7 @@
 // cloudfunctions/lynkApi/lib/auth.js — 任务授权：免费试用、广告续期、申请审批与管理员授权管理
 // 依赖常量直接引入；db / 配置读取 / 凭据过期信息由云函数入口注入。
 const {
-  C_AUTH, C_AUTH_LOG, C_CONFIG, C_MAIL_LOG, C_SCHEDULE, C_SETTINGS, C_STATE,
+  C_AUTH, C_AUTH_LOG, C_CONFIG, C_MAIL_LOG, C_ERROR_LOG, C_SCHEDULE, C_SETTINGS, C_STATE,
   DEFAULT_DEV_OPENIDS, ADMIN_MOBILE, DAY_MS, FREE_DAYS,
   AD_REWARD_DAYS, AD_DAILY_LIMIT, AD_COOLDOWN_MS
 } = require('./constants.js')
@@ -395,7 +395,7 @@ async function adminTaskBoard(oid) {
     if (dayAuto > 0) activeAutoUsers++
   })
 
-  // 邮件统计覆盖所有开启合集监听 / 已配置邮箱的用户（含已熔断者，其失败说明同样会发信）
+  // 邮件数据仅统计「已配置接收邮箱」的用户（含已熔断者，其失败说明同样会发信）
   // 发件口径：本人自有优先，否则继承管理员默认发件配置
   let adminSender = null
   try { if (getDefaultMailSender) adminSender = await getDefaultMailSender() } catch (e) { /* 忽略 */ }
@@ -405,6 +405,7 @@ async function adminTaskBoard(oid) {
     authLowSentToday: 0, sentCountToday: 0, recent: [] }
   Object.keys(stByOid).forEach(function (id) {
     const st = stByOid[id] || {}
+    if (!String(st.notifyEmail || '').trim()) return
     const eff = effectiveMail(st, adminSender)
     if (hasMailConfig(eff)) {
       mail.mailConfigured++
@@ -442,7 +443,9 @@ async function adminTaskBoard(oid) {
       liveOk: liveOk, liveTotal: liveOk == null ? null : enabledTotal
     }
   }
-  const pushRow = function (row) {
+  const pushRow = function (id, row) {
+    // 邮件看板只呈现配置了接收邮箱的用户
+    if (!String((stByOid[id] || {}).notifyEmail || '').trim()) return
     const key = row.mobile + '@' + Math.floor(row.at / 1000) + '@' + row.okCount + '@' + row.failCount
     if (seen[key]) return
     seen[key] = true
@@ -455,7 +458,7 @@ async function adminTaskBoard(oid) {
     const total = Number(l.total || 0)
     const okCount = Number(l.okCount || 0)
     const failCount = l.failCount != null ? Number(l.failCount) : Math.max(0, total - okCount)
-    pushRow(makeRow(id, at, okCount, failCount, total || (okCount + failCount), l.updated))
+    pushRow(id, makeRow(id, at, okCount, failCount, total || (okCount + failCount), l.updated))
   })
   // 兼容上线前没有逐封日志的历史发信记录（从 state.lastBatchMailAt 补齐）
   Object.keys(stByOid).forEach(function (id) {
@@ -466,7 +469,7 @@ async function adminTaskBoard(oid) {
       st.batchTaskResults.results) || {}
     const keys = Object.keys(results)
     const okCount = keys.filter(function (k) { return results[k] && results[k].ok }).length
-    pushRow(makeRow(id, at, okCount, keys.length - okCount, keys.length, false))
+    pushRow(id, makeRow(id, at, okCount, keys.length - okCount, keys.length, false))
   })
   recentRows.sort(function (a, b) { return b.at - a.at })
   mail.recent = recentRows
@@ -480,6 +483,53 @@ async function adminTaskBoard(oid) {
     schedule: { enabledUsers: enabledUsers, enabledByTask: enabledByTask },
     tasks: { auto: auto, any: any, validUsers: validOids.length, activeAutoUsers: activeAutoUsers },
     mail: mail
+  })
+}
+
+function bjErrorClock(ts) {
+  const d = new Date(Number(ts) + 8 * 3600000)
+  const p = function (n) { return n < 10 ? '0' + n : '' + n }
+  return p(d.getUTCHours()) + ':' + p(d.getUTCMinutes()) + ':' + p(d.getUTCSeconds())
+}
+
+// 管理员错误日志看板：今天 + 昨天（北京时间）两自然日的云函数错误日志，供展示与一键复制。
+// 只返回格式化后的错误文本，不含凭据与用户个人隐私。
+async function adminErrorLogs(oid) {
+  if (!(await isAdmin(oid))) return fail('仅管理员可用', 'NO_PERMISSION')
+  const now = Date.now()
+  const today = bjDateStr(now)
+  const yesterday = bjDateStr(now - DAY_MS)
+  const start = bjDayEndTs(now - 2 * DAY_MS)
+  const _ = db.command
+  let docs = []
+  try {
+    const r = await db.collection(C_ERROR_LOG).where({ at: _.gte(start) })
+      .orderBy('at', 'desc').limit(300).get()
+    docs = r.data || []
+  } catch (e) {
+    log.warn('[adminErrorLogs] read fail', e && e.message)
+  }
+  const logs = []
+  docs.forEach(function (d) {
+    const at = Number(d.at || 0)
+    if (!at) return
+    const day = d.day || bjDateStr(at)
+    if (day !== today && day !== yesterday) return
+    const text = String(d.text || '').slice(0, 1200)
+    const tag = String(d.tag || '[lynkApi]')
+    const clock = bjErrorClock(at)
+    logs.push({
+      at: at, day: day, tag: tag, text: text,
+      timeText: (day === yesterday ? '昨天 ' : '今天 ') + clock,
+      line: '[' + day + ' ' + clock + ']' + tag + ' ' + text
+    })
+  })
+  return ok({
+    days: [yesterday, today], today: today, yesterday: yesterday,
+    total: logs.length,
+    countToday: logs.filter(function (l) { return l.day === today }).length,
+    countYesterday: logs.filter(function (l) { return l.day === yesterday }).length,
+    logs: logs
   })
 }
 
@@ -591,5 +641,5 @@ async function getAdConfig(oid) {
   return ok({ adUnitId: s.adUnitId || '' })
 }
 
-  return { maskMobile, isAdmin, getAuthDoc, addAuthLog, ensureAuth, baseExpireOf, freeFloorOf, effectiveExpire, authView, taskAuthGate, getAuthSettings, requestAuth, watchAdReward, mobileSuffix, adminListAuth, adminCredentialStats, adminTaskBoard, adminAuthLogs, adminGrant, adminSetAdConfig, getAuthViewForClient, getAdConfig }
+  return { maskMobile, isAdmin, getAuthDoc, addAuthLog, ensureAuth, baseExpireOf, freeFloorOf, effectiveExpire, authView, taskAuthGate, getAuthSettings, requestAuth, watchAdReward, mobileSuffix, adminListAuth, adminCredentialStats, adminTaskBoard, adminErrorLogs, adminAuthLogs, adminGrant, adminSetAdConfig, getAuthViewForClient, getAdConfig }
 }

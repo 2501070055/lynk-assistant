@@ -33,6 +33,16 @@ Page({
     mailPages: 1,
     mailPageSize: 8,
     pageMailRows: [],
+    // 一键删除未配置用户
+    unconfiguredCount: 0,
+    showUnconfiguredModal: false,
+    unconfiguredDeleting: false,
+    // 错误日志看板（今天与昨天，共用看板刷新）
+    errorBoard: null,
+    errorPage: 1,
+    errorPages: 1,
+    errorPageSize: 10,
+    pageErrorRows: [],
     adUnitId: '',
     adUnitInput: '',
     savingAdUnit: false,
@@ -101,16 +111,16 @@ Page({
   },
 
   // ---------- 管理员数据 ----------
-  loadAdminData: function () {
+  loadAdminData: function (silent) {
     this.loadAdminUsers()
     this.loadAdminLogs()
     this.loadCredentialStats()
     this.loadAdConfig()
-    return this.loadTaskBoard()
+    return this.loadBoard(silent)
   },
   refreshAdminData: function () {
     if (this.data.adminLoading) return
-    this.loadAdminData()
+    this.loadAdminData(false)
   },
   onPullDownRefresh: function () {
     const self = this
@@ -118,7 +128,7 @@ Page({
       wx.stopPullDownRefresh()
       return
     }
-    this.loadAdminData().then(function () { wx.stopPullDownRefresh() },
+    this.loadAdminData(false).then(function () { wx.stopPullDownRefresh() },
       function () { wx.stopPullDownRefresh() })
   },
   onHide: function () { this.stopBoardPolling() },
@@ -128,37 +138,78 @@ Page({
     const self = this
     this._boardTimer = setInterval(function () {
       if (!(app.globalData && app.globalData.logged)) return
-      self.loadTaskBoard(true)
+      self.loadBoard(true)
     }, 20000)
   },
   stopBoardPolling: function () {
     if (this._boardTimer) { clearInterval(this._boardTimer); this._boardTimer = null }
   },
-  loadTaskBoard: function (silent) {
+  // 实时任务与邮件看板 + 错误日志看板共用一次刷新（20 秒轮询 / 右上角刷新 / 下拉）
+  loadBoard: function (silent) {
     const self = this
-    return api.adminTaskBoard().then(function (r) {
-      if (!r) return
-      const auto = (r.tasks && r.tasks.auto) || {}
-      const any = (r.tasks && r.tasks.any) || {}
-      const rows = [
-        ['sign', '定时签到'], ['share', '文章分享'], ['partner', '领地打卡'],
-        ['comment', '文章评论'], ['supplement', '一键补签'], ['coupon', '领券中心']
-      ].map(function (x) {
-        return { key: x[0], label: x[1], auto: Number(auto[x[0]]) || 0, any: Number(any[x[0]]) || 0 }
+    return Promise.all([
+      api.adminTaskBoard().catch(function () { return null }),
+      api.adminErrorLogs().catch(function () { return null })
+    ]).then(function (res) {
+      if (res[0]) self.applyTaskBoard(res[0])
+      if (res[1]) self.applyErrorBoard(res[1])
+      if (!silent && !res[0]) util.softLoadFail(self, {}, 'mine')
+    })
+  },
+  loadTaskBoard: function (silent) { return this.loadBoard(silent) },
+  applyTaskBoard: function (r) {
+    const self = this
+    const auto = (r.tasks && r.tasks.auto) || {}
+    const any = (r.tasks && r.tasks.any) || {}
+    const rows = [
+      ['sign', '定时签到'], ['share', '文章分享'], ['partner', '领地打卡'],
+      ['comment', '文章评论'], ['supplement', '一键补签'], ['coupon', '领券中心']
+    ].map(function (x) {
+      return { key: x[0], label: x[1], auto: Number(auto[x[0]]) || 0, any: Number(any[x[0]]) || 0 }
+    })
+    const mail = Object.assign({}, r.mail || {})
+    const days = mail.recentDays || []
+    mail.recent = (mail.recent || []).map(function (m) {
+      return Object.assign({}, m, {
+        atText: self.fmtTime(m.at),
+        dayText: self.fmtMailDayTime(m.at, m.day, days),
+        hasLive: m.liveOk != null
       })
-      const mail = Object.assign({}, r.mail || {})
-      const days = mail.recentDays || []
-      mail.recent = (mail.recent || []).map(function (m) {
-        return Object.assign({}, m, {
-          atText: self.fmtTime(m.at),
-          dayText: self.fmtMailDayTime(m.at, m.day, days),
-          hasLive: m.liveOk != null
-        })
-      })
-      const board = Object.assign({}, r, { mail: mail })
-      self.setData({ board: board, boardTaskRows: rows, boardTimeText: self.fmtClock(board.updatedAt) })
-      self.applyMailPage()
-    }).catch(function (e) { if (!silent) util.softLoadFail(self, e, 'mine') })
+    })
+    const board = Object.assign({}, r, { mail: mail })
+    self.setData({ board: board, boardTaskRows: rows, boardTimeText: self.fmtClock(board.updatedAt) })
+    self.applyMailPage()
+  },
+  applyErrorBoard: function (r) {
+    this.setData({ errorBoard: r || null })
+    this.applyErrorPage()
+  },
+  applyErrorPage: function () {
+    const all = (this.data.errorBoard && this.data.errorBoard.logs) || []
+    const size = this.data.errorPageSize || 10
+    const pages = Math.max(1, Math.ceil(all.length / size))
+    const page = Math.min(Math.max(1, this.data.errorPage), pages)
+    const pageErrorRows = all.slice((page - 1) * size, page * size)
+    this.setData({ errorPage: page, errorPages: pages, pageErrorRows: pageErrorRows })
+  },
+  prevErrorPage: function () {
+    if (this.data.errorPage <= 1) return
+    this.setData({ errorPage: this.data.errorPage - 1 })
+    this.applyErrorPage()
+  },
+  nextErrorPage: function () {
+    if (this.data.errorPage >= this.data.errorPages) return
+    this.setData({ errorPage: this.data.errorPage + 1 })
+    this.applyErrorPage()
+  },
+  copyErrorLogs: function () {
+    const logs = (this.data.errorBoard && this.data.errorBoard.logs) || []
+    if (!logs.length) { wx.showToast({ title: '暂无错误日志', icon: 'none' }); return }
+    const text = logs.map(function (l) { return l.line || (l.timeText + ' ' + l.tag + ' ' + l.text) }).join('\n').slice(0, 100000)
+    wx.setClipboardData({
+      data: text,
+      success: function () { wx.showToast({ title: '已复制 ' + logs.length + ' 条错误日志', icon: 'success' }) }
+    })
   },
   applyMailPage: function () {
     const all = (this.data.board && this.data.board.mail && this.data.board.mail.recent) || []
@@ -210,7 +261,9 @@ Page({
         u.freeUntilText = u.freeUntil ? self.fmtTime(u.freeUntil) : ''
         u.requestText = u.requestDays > 0 ? ('请求授权 ' + u.requestDays + ' 天') : ''
       })
-      self.setData({ authUsers: users, authTotal: (r && r.total) || users.length, adminLoading: false })
+      const unconfiguredCount = users.filter(function (u) { return u.credStatus === 'unconfigured' }).length
+      self.setData({ authUsers: users, authTotal: (r && r.total) || users.length,
+        unconfiguredCount: unconfiguredCount, adminLoading: false })
       self.applyAuthPage()
     }).catch(function (e) {
       self.setData({ adminLoading: false })
@@ -422,6 +475,31 @@ Page({
     }).catch(function (e) {
       self.setData({ deleting: false })
       wx.showModal({ title: '注销失败', content: (e && e.msg) || '请稍后重试', showCancel: false })
+    })
+  },
+
+  // ---------- 一键删除未配置用户（删除后下次注册仍获得免费天数） ----------
+  openUnconfiguredModal: function () {
+    if (!(this.data.unconfiguredCount > 0)) {
+      wx.showToast({ title: '暂无未配置用户', icon: 'none' })
+      return
+    }
+    this.setData({ showUnconfiguredModal: true, unconfiguredDeleting: false })
+  },
+  closeUnconfiguredModal: function () {
+    if (this.data.unconfiguredDeleting) return
+    this.setData({ showUnconfiguredModal: false })
+  },
+  submitDeleteUnconfigured: function () {
+    const self = this
+    this.setData({ unconfiguredDeleting: true })
+    api.adminDeleteUnconfigured().then(function (r) {
+      self.setData({ unconfiguredDeleting: false, showUnconfiguredModal: false })
+      wx.showToast({ title: '已删除 ' + ((r && r.removed) || 0) + ' 位未配置用户', icon: 'success', duration: 2500 })
+      self.loadAdminData(false)
+    }).catch(function (e) {
+      self.setData({ unconfiguredDeleting: false })
+      wx.showModal({ title: '删除失败', content: (e && e.msg) || '请稍后重试', showCancel: false })
     })
   }
 })

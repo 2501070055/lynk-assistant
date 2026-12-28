@@ -47,6 +47,15 @@
         <view class="cred-stat-note">仅统计已配置领克账号的用户，不含未配置人员</view>
       </view>
 
+      <!-- 一键删除未配置用户：删除后该微信用户下次注册仍照常获得 7 天免费试用 -->
+      <view class="unconfigured-bar">
+        <view class="unconfigured-info">
+          <text class="unconfigured-title">未配置领克账号：{{unconfiguredCount}} 人</text>
+          <text class="unconfigured-note">一键清理后，该微信用户下次进入仍可重新获得免费试用天数</text>
+        </view>
+        <button class="btn btn-default btn-xs unconfigured-btn" bindtap="openUnconfiguredModal" disabled="{{!(unconfiguredCount > 0)}}">一键删除未配置</button>
+      </view>
+
       <!-- 实时看板：凭据有效人员完成定时任务 + 合集邮件数据 -->
       <view class="board" wx:if="{{board}}">
         <view class="board-head">
@@ -58,23 +67,16 @@
         </view>
         <view class="board-kpis">
           <view class="board-kpi">
-            <text class="board-kpi-num board-kpi-ok">{{board.cred.valid}}</text>
-            <text class="board-kpi-label">凭据有效</text>
-          </view>
-          <view class="board-kpi">
             <text class="board-kpi-num">{{board.schedule.enabledUsers}}</text>
             <text class="board-kpi-label">已开定时任务</text>
           </view>
           <view class="board-kpi">
+            <text class="board-kpi-num board-kpi-ok">{{board.tasks.activeAutoUsers}}</text>
+            <text class="board-kpi-label">今日自动完成人数</text>
+          </view>
+          <view class="board-kpi">
             <text class="board-kpi-num board-kpi-mail">{{board.mail.batchSentToday}}</text>
             <text class="board-kpi-label">今日合集邮件</text>
-          </view>
-        </view>
-        <view class="board-kpi-line">
-          <text class="board-kpi-line-label">今日自动完成人数</text>
-          <view class="row" style="gap:8rpx">
-            <text class="board-kpi-num board-kpi-ok">{{board.tasks.activeAutoUsers}}</text>
-            <text class="board-kpi-line-unit">人</text>
           </view>
         </view>
         <view class="board-subtitle">今日任务完成人数 <text class="board-subtitle-hint">（自动 / 含手动）</text></view>
@@ -109,7 +111,34 @@
           </view>
         </block>
         <view class="board-empty" wx:else>今天与昨天暂无合集发信记录</view>
-        <view class="board-note">「邮件内」为该封邮件发出时的任务结果；「当前」为当日实时完成情况（含手动执行）。任务完成仅统计凭据有效人员；邮件统计覆盖所有开启合集监听的用户。每 20 秒自动刷新，也可下拉或点右上角刷新。</view>
+        <view class="board-note">「邮件内」为该封邮件发出时的任务结果；「当前」为当日实时完成情况（含手动执行）。任务完成仅统计凭据有效人员；邮件数据仅统计已配置接收邮箱的用户。每 20 秒自动刷新，也可下拉或点右上角刷新。</view>
+      </view>
+
+      <!-- 错误日志看板：今天 + 昨天两天，与上方看板共用同一刷新 -->
+      <view class="board err-board" wx:if="{{errorBoard}}">
+        <view class="board-head">
+          <view>
+            <view class="board-title">错误日志看板</view>
+            <view class="board-sub">{{errorBoard.yesterday}} 与 {{errorBoard.today}} · 共 {{errorBoard.total}} 条（今天 {{errorBoard.countToday}} / 昨天 {{errorBoard.countYesterday}}）</view>
+          </view>
+          <text class="ant-link" bindtap="copyErrorLogs">一键复制</text>
+        </view>
+        <block wx:if="{{errorBoard.logs.length > 0}}">
+          <view class="err-log" wx:for="{{pageErrorRows}}" wx:key="index">
+            <view class="err-log-head">
+              <text class="err-log-time">{{item.timeText}}</text>
+              <text class="err-log-tag">{{item.tag}}</text>
+            </view>
+            <view class="err-log-text">{{item.text}}</view>
+          </view>
+          <view class="auth-pager board-pager" wx:if="{{errorPages > 1}}">
+            <button class="btn btn-default btn-xs" bindtap="prevErrorPage" disabled="{{errorPage <= 1}}">上一页</button>
+            <text class="auth-pager-info">{{errorPage}} / {{errorPages}}</text>
+            <button class="btn btn-default btn-xs" bindtap="nextErrorPage" disabled="{{errorPage >= errorPages}}">下一页</button>
+          </view>
+        </block>
+        <view class="board-empty" wx:else>今天与昨天暂无错误日志</view>
+        <view class="board-note">显示云函数今天与昨天两自然日（北京时间）的错误日志，可一键复制全部；与上方实时任务与邮件看板共用刷新。</view>
       </view>
 
       <view class="ant-segmented">
@@ -228,5 +257,17 @@
   <view class="btn-row">
     <button class="btn btn-primary" bindtap="submitDelete" loading="{{deleting}}" disabled="{{deleteConfirmInput !== '确认立即删除'}}">确认注销</button>
     <button class="btn btn-default" bindtap="closeDeleteModal">取消</button>
+  </view>
+</view>
+
+<!-- ===== 一键删除未配置用户确认弹窗 ===== -->
+<view class="mask" wx:if="{{showUnconfiguredModal}}" bindtap="closeUnconfiguredModal"></view>
+<view class="modal" wx:if="{{showUnconfiguredModal}}">
+  <view class="modal-title">删除未配置用户</view>
+  <view class="modal-sub">共 {{unconfiguredCount}} 位尚未配置领克账号的用户</view>
+  <view class="modal-note">将一次性删除这些用户的授权记录、申请日志、邮箱与通知配置、定时任务设置与隐私同意记录；不会触碰已配置领克账号的用户与管理员账号。删除后，同一微信用户下次进入小程序时仍会重新获得 7 天免费试用，可随时重新配置领克账号。</view>
+  <view class="btn-row">
+    <button class="btn btn-primary" bindtap="submitDeleteUnconfigured" loading="{{unconfiguredDeleting}}">确认删除</button>
+    <button class="btn btn-default" bindtap="closeUnconfiguredModal">取消</button>
   </view>
 </view>

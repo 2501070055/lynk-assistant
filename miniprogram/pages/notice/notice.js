@@ -37,6 +37,7 @@ Page({
     supplementScheduleTime: '12:00',
     couponScheduleTime: '13:00',
     // 折叠交互（纯前端，默认收起）
+    senderExpanded: false,         // 发件邮箱配置（管理员 SMTP / 默认发件说明）默认折叠，接收邮箱始终展开
     scheduleTasksExpanded: false,  // 定时任务合集下的四个定时任务
     enabledScheduleCount: 0,       // 四个定时任务中已开启的数量（执行开关，来自控制台）
     // 合集邮件内容开关：只决定汇总邮件里是否包含该任务信息，不影响任务执行
@@ -72,7 +73,7 @@ Page({
           couponEnabled: false, couponHour: 13, couponMinute: 0 },
         scheduleTime: '08:00', shareScheduleTime: '09:00', partnerScheduleTime: '10:00', commentScheduleTime: '11:00',
         supplementScheduleTime: '12:00', couponScheduleTime: '13:00',
-        scheduleTasksExpanded: false, enabledScheduleCount: 0,
+        senderExpanded: false, scheduleTasksExpanded: false, enabledScheduleCount: 0,
         batchMailInclude: { sign: true, share: true, partner: true, comment: true, supplement: true, coupon: true },
         batchMailIncludeCount: 6
       })
@@ -380,6 +381,9 @@ Page({
   },
 
   // ===== 折叠交互（纯前端）=====
+  toggleSenderFold: function () {
+    this.setData({ senderExpanded: !this.data.senderExpanded })
+  },
   toggleScheduleTasksFold: function () {
     this.setData({ scheduleTasksExpanded: !this.data.scheduleTasksExpanded })
   },

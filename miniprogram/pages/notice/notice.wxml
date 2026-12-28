@@ -28,24 +28,41 @@
              value="{{notifyEmail}}" data-field="notifyEmail" bindinput="onInput" />
     </view>
 
+    <!-- 发件邮箱配置默认折叠；上方接收邮箱始终展开 -->
     <view class="card offset-l" wx:if="{{isAdmin}}">
-      <view class="card-title">发件邮箱（SMTP · 全局默认）</view>
-      <view class="card-sub">此处配置作为所有人的默认发件邮箱；成员如已单独配置发件邮箱则仍以各自配置为准</view>
-      <input class="input" type="text" placeholder="发件邮箱 例如 xxx@qq.com"
-             value="{{mailUser}}" data-field="mailUser" bindinput="onInput" />
-      <input class="input" type="text" placeholder="邮箱授权码{{hasMailPass ? '（已保存，留空则不修改）' : ''}}"
-             value="{{mailPass}}" data-field="mailPass" bindinput="onInput" password="{{true}}" />
-      <view class="row-between">
-        <input class="input" style="flex:1" placeholder="SMTP 主机" value="{{smtpHost}}" data-field="smtpHost" bindinput="onInput" />
-        <input class="input" style="width:200rpx;margin-left:16rpx" placeholder="端口" value="{{smtpPort}}" data-field="smtpPort" bindinput="onInput" />
+      <view class="sub-fold-head sender-fold-head" bindtap="toggleSenderFold" role="button" aria-expanded="{{senderExpanded}}">
+        <view class="sub-fold-label">
+          发件邮箱（SMTP · 全局默认）
+          <text class="sender-fold-summary" wx:if="{{mailUser}}">{{mailUser}}</text>
+        </view>
+        <view class="fold-arrow {{senderExpanded ? 'open' : ''}}"></view>
       </view>
-      <view class="hint">QQ 邮箱默认 smtp.qq.com / 465；163 邮箱 smtp.163.com / 465。</view>
+      <view wx:if="{{senderExpanded}}" class="fold-body">
+        <view class="card-sub">此处配置作为所有人的默认发件邮箱；成员如已单独配置发件邮箱则仍以各自配置为准</view>
+        <input class="input" type="text" placeholder="发件邮箱 例如 xxx@qq.com"
+               value="{{mailUser}}" data-field="mailUser" bindinput="onInput" />
+        <input class="input" type="text" placeholder="邮箱授权码{{hasMailPass ? '（已保存，留空则不修改）' : ''}}"
+               value="{{mailPass}}" data-field="mailPass" bindinput="onInput" password="{{true}}" />
+        <view class="row-between">
+          <input class="input" style="flex:1" placeholder="SMTP 主机" value="{{smtpHost}}" data-field="smtpHost" bindinput="onInput" />
+          <input class="input" style="width:200rpx;margin-left:16rpx" placeholder="端口" value="{{smtpPort}}" data-field="smtpPort" bindinput="onInput" />
+        </view>
+        <view class="hint">QQ 邮箱默认 smtp.qq.com / 465；163 邮箱 smtp.163.com / 465。</view>
+      </view>
     </view>
 
     <view class="card offset-l" wx:else>
-      <view class="card-title">发件邮箱（默认）</view>
-      <view class="card-sub">由管理员统一配置，你只需设置上方接收邮箱即可接收任务报告与合集邮件</view>
-      <view class="hint">当前发件：{{mailUser || '管理员尚未配置发件邮箱'}}{{mailFromAdmin ? '（来自管理员配置）' : (hasOwnSender ? '（沿用你的自有发件配置）' : '')}}</view>
+      <view class="sub-fold-head sender-fold-head" bindtap="toggleSenderFold" role="button" aria-expanded="{{senderExpanded}}">
+        <view class="sub-fold-label">
+          发件邮箱（默认）
+          <text class="sender-fold-summary" wx:if="{{mailUser}}">{{mailUser}}</text>
+        </view>
+        <view class="fold-arrow {{senderExpanded ? 'open' : ''}}"></view>
+      </view>
+      <view wx:if="{{senderExpanded}}" class="fold-body">
+        <view class="card-sub">由管理员统一配置，你只需设置上方接收邮箱即可接收任务报告与合集邮件</view>
+        <view class="hint">当前发件：{{mailUser || '管理员尚未配置发件邮箱'}}{{mailFromAdmin ? '（来自管理员配置）' : (hasOwnSender ? '（沿用你的自有发件配置）' : '')}}</view>
+      </view>
     </view>
 
     <view class="card">

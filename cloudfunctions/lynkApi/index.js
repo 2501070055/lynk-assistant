@@ -9,7 +9,7 @@ const lynk = require('./lynk.js')
 // 共享常量 / 日历 / 邮件 / 隐私 / 聚合接口拆分在 ./lib 模块
 const {
   C_CONFIG, C_STATE, C_SCHEDULE, C_NOTICE, DEFAULT_DEV_OPENIDS,
-  C_AUTH, C_AUTH_LOG, C_SETTINGS, C_BINDING, C_BIND_CODE,
+  C_AUTH, C_AUTH_LOG, C_SETTINGS, C_BINDING, C_BIND_CODE, C_ERROR_LOG,
   PRIVACY_POLICY_VERSION, C_PRIVACY_PREFIX, PRIVACY_GATE_ACTIONS,
   ADMIN_MOBILE, DAY_MS, FREE_DAYS, CREDENTIAL_DELETE_GRACE_DAYS,
   AD_REWARD_DAYS, AD_DAILY_LIMIT, AD_COOLDOWN_MS
@@ -18,7 +18,8 @@ const { bjDateStr, bjDayEndTs, buildCalendar, parseIsoDay, buildMonthView } = re
 const { sendMail, hasMailConfig, scheduleBatchMailText } = require('./lib/mail.js')
 const { effectiveMail, getAdminMailSender } = require('./lib/mail-config.js')
 const { ok, fail } = require('./lib/response.js')
-const log = require('./lib/logger.js').scope('main')
+const logger = require('./lib/logger.js')
+const log = logger.scope('main')
 const createPrivacy = require('./lib/privacy.js')
 const createDashboard = require('./lib/dashboard.js')
 const createSign = require('./lib/sign.js')
@@ -31,6 +32,40 @@ const createActions = require('./lib/actions.js')
 const createDeviceBind = require('./lib/device-bind.js')
 
 function oidOf() { const wx = cloud.getWXContext(); return wx.OPENID || '' }
+
+// ---------- 错误日志落库（管理员日志看板：今天 + 昨天，一键复制） ----------
+// 只收集 logger.error 的输出，脱敏后暂存内存，在本次云函数返回前统一写入 C_ERROR_LOG；
+// 写库失败只告警，绝不影响主流程，也不阻塞任何任务执行。
+const pendingErrorLogs = []
+function formatErrorArgs(args) {
+  return (args || []).map(function (v) {
+    if (v instanceof Error) return v.stack || (v.name + ': ' + v.message)
+    if (typeof v === 'string') return v
+    try { return JSON.stringify(v) } catch (e) { return String(v) }
+  }).join(' ').trim()
+}
+function redactErrorText(s) {
+  return String(s || '')
+    .replace(/(CA_[A-Za-z0-9._-]{16,})/g, '[TOKEN]')
+    .replace(/(eyJ[A-Za-z0-9._-]{16,})/g, '[TOKEN]')
+    .replace(/("(?:token|refreshToken|mailPass|password|authorizationCode)"\s*:\s*")[^"]{8,}(")/gi, '$1[REDACTED]$2')
+}
+logger.setErrorSink(function (tag, args) {
+  const text = redactErrorText(formatErrorArgs(args))
+  if (!text) return
+  const at = Date.now()
+  pendingErrorLogs.push({ at: at, day: bjDateStr(at), tag: tag, text: text.slice(0, 1200) })
+  if (pendingErrorLogs.length > 300) pendingErrorLogs.shift()
+})
+async function flushErrorLogs() {
+  const batch = pendingErrorLogs.splice(0, pendingErrorLogs.length)
+  if (!batch.length) return
+  await Promise.all(batch.map(function (item) {
+    return db.collection(C_ERROR_LOG).add({ data: item }).catch(function (e) {
+      console.warn('[lynkApi][errorlog] write fail', e && e.message)
+    })
+  }))
+}
 
 // 凭据过期后的 7 天宽限期：过期满 7 天才允许清理。
 // 返回给邮件/首页/清理器共用，避免倒计时规则分散。
@@ -719,18 +754,14 @@ async function queryStatus(oid) {
 //   lynk_config 登录凭据 + lynk_state 状态/签到历史/邮箱配置 + lynk_schedule 定时任务配置
 // 区别：不走 7 天宽限期，立即删除；保留 lynk_auth / lynk_auth_log / lynk_notice。
 const DELETE_CONFIRM_TEXT = '确认立即删除'
-async function selfDeleteAccount(oid, target, confirmText) {
-  if (!oid) return fail('未登录', 'NO_LOGIN')
-  if (String(confirmText || '').trim() !== DELETE_CONFIRM_TEXT) {
-    return fail('请输入「' + DELETE_CONFIRM_TEXT + '」以确认', 'BAD_CONFIRM')
-  }
-  let targetOid = oid
-  if (target && String(target) !== oid) {
-    if (!(await isAdmin(oid))) return fail('仅管理员可注销其他用户', 'NO_PERMISSION')
-    targetOid = String(target)
-  }
+
+// 级联删除一个 OpenID 的全部关联数据。
+// removeAuthDoc=false（自助注销）：匿名化保留授权到期记录，防止重复领取免费试用；
+// removeAuthDoc=true（管理员清理未配置用户）：彻底删除 auth 文档，该微信用户下次注册重新获得 7 天免费试用。
+async function deleteAccountData(targetOid, options) {
+  const removeAuthDoc = !!(options && options.removeAuthDoc)
   const report = { target: targetOid, deletedConfig: 0, deletedState: 0, deletedSchedule: 0,
-    deletedAuthLogs: 0, anonymizedAuth: 0, deletedPrivacyConsent: 0, deletedCaptchaFiles: 0,
+    deletedAuthLogs: 0, deletedAuth: 0, anonymizedAuth: 0, deletedPrivacyConsent: 0, deletedCaptchaFiles: 0,
     deletedBindings: 0, deletedBindCodes: 0, errors: [] }
   try {
     const cfgs = await db.collection(C_CONFIG).where({ _openid: targetOid }).limit(1000).get()
@@ -773,16 +804,21 @@ async function selfDeleteAccount(oid, target, confirmText) {
     } catch (e) {
       report.errors.push({ collection: C_AUTH_LOG, error: e.message })
     }
-    // 授权记录清除手机号与申请备注，仅保留不含个人内容的授权到期状态防止重复领取免费试用
+    // 授权记录：自助注销时匿名化保留（防重复领免费试用）；管理员清理未配置用户时彻底删除（下次注册照常给免费天数）
     try {
       const now = Date.now()
       const ar = await db.collection(C_AUTH).where({ uid: targetOid }).limit(100).get()
       for (const a of (ar.data || [])) {
-        await db.collection(C_AUTH).doc(a._id).update({ data: {
-          mobile: '', requestDays: 0, requestAt: 0, requestNote: '',
-          deletedAt: now, updatedAt: now
-        } })
-        report.anonymizedAuth++
+        if (removeAuthDoc) {
+          await db.collection(C_AUTH).doc(a._id).remove()
+          report.deletedAuth++
+        } else {
+          await db.collection(C_AUTH).doc(a._id).update({ data: {
+            mobile: '', requestDays: 0, requestAt: 0, requestNote: '',
+            deletedAt: now, updatedAt: now
+          } })
+          report.anonymizedAuth++
+        }
       }
     } catch (e) {
       report.errors.push({ collection: C_AUTH, error: e.message })
@@ -808,11 +844,66 @@ async function selfDeleteAccount(oid, target, confirmText) {
   } catch (e) {
     return fail('注销失败：' + (e && e.message), 'DELETE_FAIL')
   }
+  return report
+}
+
+async function selfDeleteAccount(oid, target, confirmText) {
+  if (!oid) return fail('未登录', 'NO_LOGIN')
+  if (String(confirmText || '').trim() !== DELETE_CONFIRM_TEXT) {
+    return fail('请输入「' + DELETE_CONFIRM_TEXT + '」以确认', 'BAD_CONFIRM')
+  }
+  let targetOid = oid
+  if (target && String(target) !== oid) {
+    if (!(await isAdmin(oid))) return fail('仅管理员可注销其他用户', 'NO_PERMISSION')
+    targetOid = String(target)
+  }
+  const report = await deleteAccountData(targetOid, { removeAuthDoc: false })
+  if (!report || !Array.isArray(report.errors)) return report
   log.info('[selfDeleteAccount] ' + JSON.stringify(report))
   // 部分数据未删成功时不按成功返回，让前端停留在登录态并提示重试，避免误以为已彻底注销
   if (report.errors.length) {
     return { ok: false, code: 'DELETE_PARTIAL', msg: '部分数据删除失败，请稍后重试', data: report }
   }
+  return ok(report)
+}
+
+// 管理员一键删除「未配置领克账号」的用户：
+// 判定与授权列表 credStatus==='unconfigured' 一致——没有任何持有 token/refreshToken 的 lynk_config 文档。
+// 彻底删除其 auth 文档及关联数据，该微信用户下次进入小程序时 ensureAuth 会重新赠送 7 天免费试用。
+// 管理员本人与开发白名单账号永不清理。
+async function adminDeleteUnconfigured(oid) {
+  if (!(await isAdmin(oid))) return fail('仅管理员可用', 'NO_PERMISSION')
+  const [authRes, cfgRes] = await Promise.all([
+    db.collection(C_AUTH).limit(1000).get(),
+    db.collection(C_CONFIG).limit(1000).get()
+  ])
+  const hasCred = {}
+  ;(cfgRes.data || []).forEach(function (c) {
+    const id = String(c && c._openid || '')
+    if (id && (c.token || c.refreshToken)) hasCred[id] = true
+  })
+  const adminOids = {}
+  ;(cfgRes.data || []).forEach(function (c) {
+    if (c && c._openid && String(c.mobile || '').trim() === ADMIN_MOBILE) adminOids[String(c._openid)] = true
+  })
+  DEFAULT_DEV_OPENIDS.forEach(function (id) { adminOids[id] = true })
+  adminOids[oid] = true
+  const targets = (authRes.data || [])
+    .filter(function (u) { return !!u && !!u.uid && !u.deletedAt && !hasCred[u.uid] && !adminOids[u.uid] })
+    .map(function (u) { return String(u.uid) })
+  const report = { count: targets.length, removed: 0, failed: 0, deletedAuth: 0 }
+  for (const uid of targets) {
+    const r = await deleteAccountData(uid, { removeAuthDoc: true })
+    if (r && Array.isArray(r.errors) && !r.errors.length) {
+      report.removed++
+      report.deletedAuth += Number(r.deletedAuth || 0)
+    } else {
+      report.failed++
+    }
+  }
+  log.info('[adminDeleteUnconfigured] ' + JSON.stringify({
+    count: report.count, removed: report.removed, failed: report.failed, deletedAuth: report.deletedAuth
+  }))
   return ok(report)
 }
 
@@ -917,6 +1008,7 @@ const actions = createActions({
   importMiniProgramToken: importMiniProgramToken, importCredential: importCredential,
   queryStatus: queryStatus, getTaskStatuses: getTaskStatuses, getHistoryPayload: getHistoryPayload,
   getDashboard: getDashboard, selfDeleteAccount: selfDeleteAccount,
+  adminDeleteUnconfigured: adminDeleteUnconfigured,
   recordPrivacyConsent: recordPrivacyConsent, withdrawPrivacyConsent: withdrawPrivacyConsent,
   sign: sign, tasks: tasks, coupon: coupon, auth: auth, timer: timer, settings: settings,
   deviceBind: deviceBind
@@ -925,7 +1017,7 @@ const actions = createActions({
 // =========================================================================
 // 路由
 // =========================================================================
-exports.main = async function (event, context) {
+async function route(event, context) {
   // HTTP 访问服务（云开发 HTTP 网关）：支持两类请求
   //   1) 滑块辅助页 ?captcha=...（供外部浏览器打开完成极验）
   //   2) 电脑软件自动绑定：仅开放 createBindCode / submitBoundCredential 两个设备端接口，
@@ -1062,5 +1154,14 @@ exports.main = async function (event, context) {
   } catch (e) {
     log.error('[lynkApi] error', action, e)
     return fail((e && e.message) || '云函数执行异常', 'EXCEPTION')
+  }
+}
+
+// 统一出口：无论正常返回、定时触发还是异常，都先把本次采集到的错误日志落库
+exports.main = async function (event, context) {
+  try {
+    return await route(event, context)
+  } finally {
+    await flushErrorLogs()
   }
 }

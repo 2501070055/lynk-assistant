@@ -9,6 +9,7 @@ module.exports = {
   C_AUTH: 'lynk_auth',
   C_AUTH_LOG: 'lynk_auth_log',
   C_MAIL_LOG: 'lynk_mail_log',  // 合集邮件逐封发送日志（含首封与补发更新），供管理员看板按日查询
+  C_ERROR_LOG: 'lynk_error_log', // 云函数错误日志落库（今昨两日），供管理员日志看板与一键复制
   C_SETTINGS: 'lynk_settings',
   C_BINDING: 'lynk_bindings',     // 电脑设备 / 小程序 OpenID / 领克账号唯一绑定
   C_BIND_CODE: 'lynk_bind_codes', // 一次性设备绑定码

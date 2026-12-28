@@ -21,6 +21,7 @@ module.exports = function createActions(ctx) {
   const getHistoryPayload = ctx.getHistoryPayload
   const getDashboard = ctx.getDashboard
   const selfDeleteAccount = ctx.selfDeleteAccount
+  const adminDeleteUnconfigured = ctx.adminDeleteUnconfigured
   const recordPrivacyConsent = ctx.recordPrivacyConsent
   const withdrawPrivacyConsent = ctx.withdrawPrivacyConsent
 
@@ -45,6 +46,7 @@ module.exports = function createActions(ctx) {
   const adminAuthLogs = ctx.auth.adminAuthLogs
   const adminCredentialStats = ctx.auth.adminCredentialStats
   const adminTaskBoard = ctx.auth.adminTaskBoard
+  const adminErrorLogs = ctx.auth.adminErrorLogs
   const adminGrant = ctx.auth.adminGrant
   const adminSetAdConfig = ctx.auth.adminSetAdConfig
   // 定时与令牌
@@ -109,6 +111,7 @@ module.exports = function createActions(ctx) {
     dashboard: function (oid, event) { return getDashboard(oid, event) },
     queryStatus: function (oid) { return queryStatus(oid) },
     selfDeleteAccount: function (oid, event) { return selfDeleteAccount(oid, event && event.target, event && event.confirmText) },
+    adminDeleteUnconfigured: function (oid) { return adminDeleteUnconfigured(oid) },
 
     // ===== 签到 / 日历 / 补签 =====
     getSignCalendar: function (oid, event) { return getSignCalendar(oid, event && event.days) },
@@ -165,6 +168,7 @@ module.exports = function createActions(ctx) {
     adminAuthLogs: function (oid, event) { return adminAuthLogs(oid, event && event.suffix) },
     adminCredentialStats: function (oid) { return adminCredentialStats(oid) },
     adminTaskBoard: function (oid) { return adminTaskBoard(oid) },
+    adminErrorLogs: function (oid) { return adminErrorLogs(oid) },
     adminGrant: function (oid, event) { return adminGrant(oid, event && event.target, event && event.kind, event && event.days) },
     adminSetAdConfig: function (oid, event) { return adminSetAdConfig(oid, event && event.adUnitId) },
 

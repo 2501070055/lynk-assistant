@@ -33,6 +33,17 @@
 .cred-stat-label { font-size: 22rpx; color: var(--sub); margin-top: 4rpx; }
 .cred-stat-note { font-size: 21rpx; color: var(--faint); margin-top: 14rpx; text-align: center; }
 
+/* ===== 管理员：一键删除未配置用户 ===== */
+.unconfigured-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 16rpx;
+  background: var(--surface); border: 1rpx solid var(--line); border-radius: var(--r-card);
+  padding: 16rpx 20rpx; margin-bottom: 20rpx; box-sizing: border-box;
+}
+.unconfigured-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4rpx; }
+.unconfigured-title { font-size: 24rpx; font-weight: 600; color: var(--ink); }
+.unconfigured-note { font-size: 20rpx; color: var(--faint); line-height: 1.45; }
+.unconfigured-btn { flex: 0 0 auto; width: 200rpx; color: var(--danger); border-color: var(--danger-line); }
+
 /* ===== 管理员：搜索 / 总数 / 分页 ===== */
 .auth-search { display: flex; align-items: center; gap: 16rpx; margin-bottom: 12rpx; }
 .auth-search .input { flex: 1; font-size: 25rpx; }
@@ -222,3 +233,17 @@ button.btn.btn-danger { color: var(--danger); border-color: var(--danger-line); 
 .board-pager { margin-top: 12rpx; }
 .board-empty { font-size: 21rpx; color: var(--faint); padding: 12rpx 0; }
 .board-note { font-size: 20rpx; color: var(--faint); line-height: 1.6; margin-top: 14rpx; }
+
+/* ===== 管理员：错误日志看板（今天 + 昨天） ===== */
+.err-board { background: var(--surface); }
+.err-log {
+  background: var(--brand-soft); border: 1rpx solid var(--brand-line); border-radius: 12rpx;
+  padding: 12rpx 16rpx; margin-top: 10rpx;
+}
+.err-log-head { display: flex; align-items: center; gap: 12rpx; }
+.err-log-time { font-family: var(--font-num); font-size: 21rpx; font-weight: 600; color: var(--ink); flex-shrink: 0; }
+.err-log-tag { font-size: 19rpx; color: var(--danger); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.err-log-text {
+  font-family: var(--font-num); font-size: 20rpx; color: var(--ink-2);
+  line-height: 1.55; margin-top: 6rpx; word-break: break-all; white-space: pre-wrap;
+}
