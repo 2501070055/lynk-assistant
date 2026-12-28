@@ -294,7 +294,15 @@ button.btn.btn-danger { color: var(--danger); border-color: var(--danger-line); 
 }
 .more-block { margin-top: 16rpx; }
 .more-block .unconfigured-bar { margin-bottom: 0; margin-top: 14rpx; }
-.err-board-title-wrap { display: flex; flex-direction: column; }
+.err-board-title-wrap {
+  display: flex; flex-direction: row; align-items: center; justify-content: space-between;
+  gap: 12rpx; width: 100%;
+}
+.err-board-title-wrap .board-title { white-space: nowrap; flex-shrink: 0; }
+.err-board-meta {
+  font-size: 21rpx; color: var(--sub); font-family: var(--font-num);
+  white-space: nowrap; flex-shrink: 0;
+}
 .err-badge {
   display: inline-block; margin-left: 10rpx; padding: 0 10rpx;
   font-family: var(--font-num); font-size: 18rpx; font-weight: 600;

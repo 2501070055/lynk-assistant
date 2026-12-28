@@ -139,7 +139,7 @@
         <view class="board-head">
           <view class="err-board-title-wrap" bindtap="toggleErrorBoard" role="button" aria-expanded="{{errorExpanded}}">
             <view class="board-title">错误日志看板<text class="err-badge" wx:if="{{errorBoard.total > 0}}">{{errorBoard.total}}</text></view>
-            <view class="board-sub">{{errorBoard.yesterday}} 与 {{errorBoard.today}} · 共 {{errorBoard.total}} 条（今天 {{errorBoard.countToday}} / 昨天 {{errorBoard.countYesterday}}）· {{errorExpanded ? '收起' : '展开'}}</view>
+            <view class="err-board-meta">今天 {{errorBoard.countToday}} / 昨天 {{errorBoard.countYesterday}} · {{errorExpanded ? '收起' : '展开'}}</view>
           </view>
           <text class="ant-link err-copy" wx:if="{{errorExpanded && errorBoard.logs.length > 0}}" bindtap="copyErrorLogs">复制</text>
         </view>
