@@ -70,7 +70,7 @@
             <text class="cred-stat-label">总数</text>
           </view>
         </view>
-        <view class="cred-stat-note">仅统计已配置领克账号的用户，不含未配置人员</view>
+        <view class="cred-stat-note">仅统计已配置账号</view>
       </view>
 
       <!-- 实时看板：凭据有效人员完成定时任务 + 合集邮件数据 -->
@@ -78,7 +78,7 @@
         <view class="board-head">
           <view>
             <view class="board-title">实时任务与邮件看板</view>
-            <view class="board-sub">{{board.day}} · 更新于 {{boardTimeText}}</view>
+            <view class="board-sub">{{board.day}}</view>
           </view>
           <text class="ant-tag ant-tag-success">实时</text>
         </view>
@@ -131,7 +131,7 @@
         <view class="board-note-fold" bindtap="toggleBoardNote" role="button" aria-expanded="{{boardNoteExpanded}}">
           <text>口径说明</text><text>{{boardNoteExpanded ? '收起' : '展开'}}</text>
         </view>
-        <view class="board-note" wx:if="{{boardNoteExpanded}}">「邮件内」为该封邮件发出时的任务结果；「当前」为当日实时完成情况（含手动执行）。任务完成仅统计凭据有效人员；邮件数据仅统计已配置接收邮箱的用户。每 20 秒自动刷新，也可下拉或点顶部刷新。</view>
+        <view class="board-note" wx:if="{{boardNoteExpanded}}">「邮件内」为发信时结果，「当前」为实时完成（含手动）；仅统计凭据有效且已填接收邮箱的用户。</view>
       </view>
 
       <!-- 错误日志看板：默认折叠，标题显示条数；今天 + 昨天，与上方看板共用刷新 -->
@@ -161,7 +161,7 @@
             </view>
           </block>
           <view class="board-empty" wx:else>今天与昨天暂无错误日志</view>
-          <view class="board-note">显示云函数今天与昨天两自然日（北京时间）的错误日志，可在滑块内滑动查看或点「复制」复制全部；与上方实时任务与邮件看板共用刷新。</view>
+          <view class="board-note">今昨两日（北京时间）的错误日志；可滑动查看或点「复制」。</view>
         </block>
       </view>
 
@@ -173,7 +173,7 @@
         <view wx:if="{{moreExpanded}}" class="unconfigured-bar">
           <view class="unconfigured-info">
             <text class="unconfigured-title">未配置领克账号：{{unconfiguredCount}} 人</text>
-            <text class="unconfigured-note">一键清理后，该微信用户下次进入仍可重新获得免费试用天数</text>
+            <text class="unconfigured-note">清理后下次进入仍可获得免费天数</text>
           </view>
           <button class="btn btn-default btn-xs unconfigured-btn" bindtap="openUnconfiguredModal" disabled="{{!(unconfiguredCount > 0)}}">一键删除未配置</button>
         </view>
