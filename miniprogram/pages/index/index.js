@@ -400,6 +400,7 @@ Page({
     this.setData({ qqGroupDraft: e.detail.value })
   },
   cancelQQGroup: function () {
+    if (this.data.qqGroupSaving) return
     this.setData({ qqGroupEditing: false, qqGroupDraft: '' })
   },
   saveQQGroup: function () {
@@ -407,7 +408,9 @@ Page({
     if (!(this.data.qqGroup && this.data.qqGroup.canEdit) || this.data.qqGroupSaving) return
     const text = String(this.data.qqGroupDraft || '').trim()
     this.setData({ qqGroupSaving: true })
+    wx.showLoading({ title: '保存中…', mask: true })
     api.saveQQGroup(text).then(function () {
+      wx.hideLoading()
       self.setData({
         qqGroupSaving: false, qqGroupEditing: false, qqGroupDraft: '',
         qqGroup: Object.assign({}, self.data.qqGroup, { qqGroup: text, updatedAt: Date.now() })
@@ -415,6 +418,7 @@ Page({
       self._invalidateDashboard()
       wx.showToast({ title: 'QQ 群号已保存', icon: 'success' })
     }).catch(function (e) {
+      wx.hideLoading()
       self.setData({ qqGroupSaving: false })
       wx.showToast({ title: (e && e.msg) || '保存失败', icon: 'none' })
     })

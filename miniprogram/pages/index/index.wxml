@@ -87,11 +87,11 @@
         <text class="ant-link" wx:if="{{qqGroup.canEdit && !qqGroupEditing}}" bindtap="editQQGroup">编辑</text>
       </view>
       <block wx:if="{{qqGroupEditing}}">
-        <input class="input" style="margin-top:16rpx" type="text" maxlength="100" placeholder="输入 QQ 群号"
-               value="{{qqGroupDraft}}" bindinput="onQQGroupInput" />
+        <input class="input" style="margin-top:16rpx" type="text" maxlength="100" placeholder="输入 QQ 群号" confirm-type="done"
+               value="{{qqGroupDraft}}" bindinput="onQQGroupInput" bindconfirm="saveQQGroup" />
         <view class="btn-row" style="margin-top:16rpx">
           <button class="btn btn-primary" bindtap="saveQQGroup" disabled="{{qqGroupSaving}}">{{qqGroupSaving ? '保存中' : '保存'}}</button>
-          <button class="btn btn-default" bindtap="cancelQQGroup">取消</button>
+          <button class="btn btn-default" bindtap="cancelQQGroup" disabled="{{qqGroupSaving}}">取消</button>
         </view>
       </block>
     </view>
