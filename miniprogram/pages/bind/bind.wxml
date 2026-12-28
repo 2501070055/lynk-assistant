@@ -38,20 +38,20 @@
              value="{{code}}" bindinput="onCode" disabled="{{submitting}}" />
       <view class="bind-switch" bindtap="toggleReplace">
         <view class="bind-check {{replaceExisting ? 'checked' : ''}}">{{replaceExisting ? '✓' : ''}}</view>
-        <text class="bind-switch-text">允许替换当前微信账号已绑定的其他领克账号</text>
+        <text class="bind-switch-text">允许替换已绑定的其他领克账号</text>
       </view>
       <button class="btn btn-primary btn-block" style="margin-top:24rpx" bindtap="submit" loading="{{submitting}}" disabled="{{submitting || code.length < 8}}">确认绑定</button>
       <view class="ant-alert ant-alert-info bind-tip">
-        电脑端的隐私同意仅作审计记录，不能替代小程序内同意；确认绑定码前会再次征得你的单独同意。同一领克账号只能绑定一个微信账号，且以领克账号 ID 的哈希做唯一约束。
+        电脑端同意仅作审计，绑定前需在此单独同意；同一领克账号仅绑一个微信。
       </view>
     </view>
 
     <view class="card">
       <view class="card-title">同步流程</view>
-      <view class="ant-kv"><text class="ant-kv-k">第 1 步</text><text class="ant-kv-v">电脑软件本地解析 HAR，生成一次性绑定码</text></view>
-      <view class="ant-kv"><text class="ant-kv-k">第 2 步</text><text class="ant-kv-v">在本页输入绑定码并同意隐私说明</text></view>
-      <view class="ant-kv"><text class="ant-kv-k">第 3 步</text><text class="ant-kv-v">电脑软件上传脱敏凭据，云端探测后绑定到当前微信身份</text></view>
-      <view class="ant-kv"><text class="ant-kv-k">第 4 步</text><text class="ant-kv-v">后续定时任务按当前微信身份自动执行</text></view>
+      <view class="ant-kv"><text class="ant-kv-k">第 1 步</text><text class="ant-kv-v">电脑解析 HAR，生成一次性绑定码</text></view>
+      <view class="ant-kv"><text class="ant-kv-k">第 2 步</text><text class="ant-kv-v">输入绑定码并同意隐私说明</text></view>
+      <view class="ant-kv"><text class="ant-kv-k">第 3 步</text><text class="ant-kv-v">上传脱敏凭据，绑定到当前微信</text></view>
+      <view class="ant-kv"><text class="ant-kv-k">第 4 步</text><text class="ant-kv-v">后续任务按此微信身份执行</text></view>
       <view class="btn-row" style="margin-top:20rpx">
         <button class="btn btn-default" bindtap="goConfig">去账号页</button>
         <button class="btn btn-default" bindtap="goMine">去我的</button>
@@ -59,5 +59,5 @@
     </view>
   </block>
 
-  <view class="foot-note">绑定码 15 分钟有效且仅可使用一次 · 凭据按微信身份隔离存储</view>
+  <view class="foot-note">绑定码 15 分钟有效、仅用一次 · 凭据按微信隔离</view>
 </view>
