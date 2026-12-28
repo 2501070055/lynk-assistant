@@ -15,7 +15,11 @@ Page({
     smtpHost: 'smtp.qq.com',
     smtpPort: '465',
     hasMailPass: false,
-    mailConfigured: false, // 接收邮箱 + 发件邮箱 + 授权码齐全，令牌监听等邮件功能的前置条件
+    mailConfigured: false, // 接收邮箱 + 有效发件配置（自有或管理员默认）齐全，邮件功能前置条件
+    isAdmin: false,
+    hasOwnSender: false,
+    mailFromAdmin: false,
+    adminMailReady: false,
     saving: false,
     // 定时任务合集监听（默认关闭）：4 个定时任务不单独发邮件，统一汇总成一封
     notifyOnScheduleBatch: false,
@@ -60,6 +64,7 @@ Page({
       this.setData({
         notifyEmail: '', mailUser: '', mailPass: '', smtpHost: 'smtp.qq.com', smtpPort: '465',
         hasMailPass: false, mailConfigured: false,
+        isAdmin: false, hasOwnSender: false, mailFromAdmin: false, adminMailReady: false,
         notifyOnScheduleBatch: false, lastBatchMailAt: '',
         schedule: { enabled: false, hour: 8, minute: 0, shareEnabled: false, shareHour: 9, shareMinute: 0,
           partnerEnabled: false, partnerHour: 10, partnerMinute: 0, commentEnabled: false, commentHour: 11, commentMinute: 0,
@@ -83,6 +88,10 @@ Page({
         smtpPort: String(r.smtpPort || 465),
         hasMailPass: !!r.hasMailPass,
         mailConfigured: !!(r.notifyEmail && r.mailUser && r.hasMailPass),
+        isAdmin: !!r.isAdmin,
+        hasOwnSender: !!r.hasOwnSender,
+        mailFromAdmin: !!r.fromAdmin,
+        adminMailReady: !!r.adminMailReady,
         mailPass: ''
       })
     }).catch(function (e) { util.softLoadFail(self, e, 'notice') })
@@ -115,10 +124,10 @@ Page({
     return true
   },
 
-  // 邮件类监听的统一前置校验：接收邮箱、发件邮箱、授权码都必须已保存
+  // 邮件类监听的统一前置校验：接收邮箱 + 有效发件配置（自有或管理员默认）齐全
   requireMailConfigured: function () {
     if (!this.data.mailConfigured) {
-      wx.showToast({ title: '请先在上方配置并保存邮箱后再使用', icon: 'none' })
+      wx.showToast({ title: '请先在上方设置并保存接收邮箱', icon: 'none' })
       return false
     }
     return true
@@ -136,14 +145,18 @@ Page({
     if (!/^\S+@\S+\.\S+$/.test((d.notifyEmail || '').trim())) {
       wx.showToast({ title: '请输入正确的接收邮箱', icon: 'none' }); return
     }
-    if (!/^\S+@\S+\.\S+$/.test((d.mailUser || '').trim())) {
-      wx.showToast({ title: '请输入正确的发件邮箱', icon: 'none' }); return
-    }
-    if (!d.mailPass && !d.hasMailPass) {
-      wx.showToast({ title: '请输入发件邮箱授权码', icon: 'none' }); return
+    // 普通用户只需设置接收邮箱，发件配置默认继承管理员；管理员负责维护全局默认发件邮箱
+    if (d.isAdmin) {
+      if (!/^\S+@\S+\.\S+$/.test((d.mailUser || '').trim())) {
+        wx.showToast({ title: '请输入正确的发件邮箱', icon: 'none' }); return
+      }
+      if (!d.mailPass && !d.hasMailPass) {
+        wx.showToast({ title: '请输入发件邮箱授权码', icon: 'none' }); return
+      }
     }
     const self = this
-    app.requestPrivacyConsent('邮箱通知与 SMTP 授权码保存').then(function (ok) {
+    const consentScene = d.isAdmin ? '邮箱通知与 SMTP 授权码保存' : '接收邮箱保存'
+    app.requestPrivacyConsent(consentScene).then(function (ok) {
       if (ok) self._saveMail()
     })
   },
@@ -152,15 +165,23 @@ Page({
     const self = this
     const d = this.data
     this.setData({ saving: true })
-    api.saveMail({
-      notifyEmail: d.notifyEmail.trim(),
-      mailUser: d.mailUser.trim(),
-      mailPass: d.mailPass,
-      smtpHost: (d.smtpHost || 'smtp.qq.com').trim(),
-      smtpPort: Number(d.smtpPort || 465)
-    }).then(function () {
-      self.setData({ saving: false, hasMailPass: true, mailConfigured: true, mailPass: '' })
-      wx.showToast({ title: '邮箱配置已保存', icon: 'success' })
+    const payload = { notifyEmail: d.notifyEmail.trim() }
+    if (d.isAdmin) {
+      payload.mailUser = d.mailUser.trim()
+      payload.mailPass = d.mailPass
+      payload.smtpHost = (d.smtpHost || 'smtp.qq.com').trim()
+      payload.smtpPort = Number(d.smtpPort || 465)
+    }
+    api.saveMail(payload).then(function (r) {
+      self.setData({
+        saving: false,
+        hasMailPass: !!(r && r.mailUser && r.hasMailPass !== false),
+        mailConfigured: !!(r && r.mailUser),
+        mailFromAdmin: !!(r && r.fromAdmin),
+        hasOwnSender: !!(r && r.hasOwnSender),
+        mailPass: ''
+      })
+      wx.showToast({ title: d.isAdmin ? '邮箱配置已保存' : '接收邮箱已保存', icon: 'success' })
     }).catch(function (e) {
       self.setData({ saving: false })
       wx.showToast({ title: (e && (e.msg || e.message)) || '保存失败', icon: 'none' })
@@ -170,7 +191,7 @@ Page({
   testMail: function () {
     if (!this.requireLogin()) return
     if (!this.data.mailConfigured) {
-      wx.showToast({ title: '请先在上方配置并保存邮箱（含授权码）', icon: 'none' }); return
+      wx.showToast({ title: '请先在上方设置并保存接收邮箱', icon: 'none' }); return
     }
     app.requestPrivacyConsent('发送测试邮件').then(function (ok) {
       if (!ok) return
@@ -183,14 +204,14 @@ Page({
     })
   },
 
-  // 定时任务合集监听：4 个定时任务不单独发邮件，统一汇总成一封
+  // 定时任务合集监听：定时任务不单独发邮件，统一汇总成一封
   toggleNotifyScheduleBatch: function () {
     if (!this.requireLogin()) return
     if (this.data.scheduleBatchSwitching) return
     const self = this
-    // 开启前要求接收邮箱、发件邮箱、授权码均已保存，否则邮件发不出去
+    // 开启前要求接收邮箱 + 有效发件配置（自有或继承管理员）齐全，否则邮件发不出去
     if (!this.data.notifyOnScheduleBatch && !this.data.mailConfigured) {
-      wx.showToast({ title: '请先在上方配置并保存邮箱（含授权码）', icon: 'none' }); return
+      wx.showToast({ title: '请先在上方设置并保存接收邮箱', icon: 'none' }); return
     }
     const next = !this.data.notifyOnScheduleBatch
     this.setData({ scheduleBatchSwitching: true })

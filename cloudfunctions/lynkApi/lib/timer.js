@@ -3,7 +3,7 @@
 // 并负责授权不足提醒、凭据过期宽限清理与合集汇总邮件。
 // 登录凭据续期已统一由业务链路 ensureToken 被动续期完成，不再设独立定时保活。
 const {
-  C_AUTH, C_CONFIG, C_SCHEDULE, C_STATE,
+  C_AUTH, C_CONFIG, C_MAIL_LOG, C_SCHEDULE, C_STATE,
   AD_REWARD_DAYS, AD_DAILY_LIMIT,
   TIMER_BATCH_CONCURRENCY, TIMER_MAX_PER_RUN, TIMER_SCAN_LIMIT, SCHEDULE_PAGE_SIZE, SCHEDULE_MAX_PAGES,
   TIMER_BUDGET_MS, CATCHUP_DELAY_MIN, CATCHUP_MAX_PER_RUN, CATCHUP_MAX_ATTEMPTS,
@@ -33,12 +33,26 @@ module.exports = function createTimer(ctx) {
   const doComment = ctx.doComment
   const doAutoSupplement = ctx.doAutoSupplement
   const doCouponClaim = ctx.doCouponClaim
+  const resolveMail = ctx.resolveMail
 
 async function sendScheduleBatchMail(oid, status, tasks, isUpdate) {
   const st = await getState(oid) || {}
-  const subject = 'Ly-ZR助手 · 定时任务合集报告' + (isUpdate ? '（领地打卡补跑更新）' : '') + ' · ' + bjDateStr()
-  const m = await sendMail(st, subject, scheduleBatchMailText(status, tasks, st.batchMailInclude, isUpdate))
-  await setState(oid, { lastBatchMailAt: Date.now(), notifyEmailUsed: m.to })
+  const now = Date.now()
+  const subject = 'Ly-ZR助手 · 定时任务合集报告' + (isUpdate ? '（领地打卡补跑更新）' : '') + ' · ' + bjDateStr(now)
+  const eff = await resolveMail(oid, st)
+  const m = await sendMail(eff, subject, scheduleBatchMailText(status, tasks, st.batchMailInclude, isUpdate))
+  await setState(oid, { lastBatchMailAt: now, notifyEmailUsed: m.to })
+  // 每封实际发出的合集邮件都写一条日志（含补发更新版），仅存聚合数字，不透传任务原始结果中的凭据
+  try {
+    const map = tasks || {}
+    const keys = Object.keys(map)
+    const okCount = keys.filter(function (k) { return map[k] && map[k].ok }).length
+    await db.collection(C_MAIL_LOG).add({ data: {
+      _openid: oid, at: now, day: bjDateStr(now),
+      total: keys.length, okCount: okCount, failCount: keys.length - okCount,
+      updated: !!isUpdate
+    } })
+  } catch (e) { log.warn('[timer] write mail log failed', oid, e && e.message) }
   return m
 }
 
@@ -57,7 +71,8 @@ async function checkAuthLowNotice(oid, pre) {
   const doc = pre && pre.authDoc !== undefined ? pre.authDoc : await ensureAuth(oid)
   const v = authView(doc)
   const st = (pre && pre.state !== undefined ? pre.state : await getState(oid)) || {}
-  const mailReady = !!(st.mailUser && st.mailPass && st.notifyEmail)
+  const eff = await resolveMail(oid, st)
+  const mailReady = hasMailConfig(eff)
   if (v.remainingDays >= 3) {
     return Object.assign({ low: false, remainingDays: v.remainingDays, mailConfigured: mailReady }, credBits)
   }
@@ -79,7 +94,7 @@ async function checkAuthLowNotice(oid, pre) {
     '不足 3 天时请尽快到「我的」页申请授权，或观看 15 秒激励视频广告 +' + AD_REWARD_DAYS + ' 天（每天最多 ' + AD_DAILY_LIMIT + ' 次），以免影响每日任务（签到/分享/打卡/评论/补签/领券）与定时任务。',
     '授权到期后每日任务与定时任务均不可使用。'
   ].join('\n')
-  const m = await sendMail(st, subject, body)
+  const m = await sendMail(eff, subject, body)
   await setState(oid, { lastAuthLowNoticeDay: today, lastAuthLowNoticeAt: Date.now() })
   return Object.assign({ low: true, remainingDays: v.remainingDays, mailConfigured: true, sent: true, to: m.to }, credBits)
 }

@@ -66,12 +66,15 @@
             <text class="board-kpi-label">已开定时任务</text>
           </view>
           <view class="board-kpi">
-            <text class="board-kpi-num">{{board.tasks.activeAutoUsers}}</text>
-            <text class="board-kpi-label">今日自动完成人数</text>
-          </view>
-          <view class="board-kpi">
             <text class="board-kpi-num board-kpi-mail">{{board.mail.batchSentToday}}</text>
             <text class="board-kpi-label">今日合集邮件</text>
+          </view>
+        </view>
+        <view class="board-kpi-line">
+          <text class="board-kpi-line-label">今日自动完成人数</text>
+          <view class="row" style="gap:8rpx">
+            <text class="board-kpi-num board-kpi-ok">{{board.tasks.activeAutoUsers}}</text>
+            <text class="board-kpi-line-unit">人</text>
           </view>
         </view>
         <view class="board-subtitle">今日任务完成人数 <text class="board-subtitle-hint">（自动 / 含手动）</text></view>
@@ -87,14 +90,26 @@
         <view class="board-row"><text>今日待发合集邮件</text><text>{{board.mail.batchPending}} 人</text></view>
         <view class="board-row"><text>今日授权到期提醒</text><text>{{board.mail.authLowSentToday}} 封</text></view>
         <block wx:if="{{board.mail.recent.length > 0}}">
-          <view class="board-subtitle">最近合集发信</view>
-          <view class="board-row board-recent" wx:for="{{board.mail.recent}}" wx:key="index">
-            <text class="board-recent-mobile">{{item.mobile || '未配置'}}</text>
-            <text class="board-recent-stat">成功 {{item.okCount}} · 失败 {{item.failCount}}</text>
-            <text class="board-recent-time">{{item.atText}}</text>
+          <view class="board-subtitle">最近合集发信（今天与昨天全部 · 共 {{board.mail.recent.length}} 封）</view>
+          <view class="mail-row" wx:for="{{pageMailRows}}" wx:key="index">
+            <view class="mail-row-head">
+              <text class="board-recent-mobile">{{item.mobile}}</text>
+              <text class="mail-row-tag" wx:if="{{item.updated}}">更新版</text>
+              <text class="board-recent-time">{{item.dayText}}</text>
+            </view>
+            <view class="mail-row-stat">
+              <text>邮件内 成功 {{item.okCount}} · 失败 {{item.failCount}}</text>
+              <text class="mail-row-live" wx:if="{{item.hasLive}}">当前 完成 {{item.liveOk}}/{{item.liveTotal}}</text>
+            </view>
+          </view>
+          <view class="auth-pager board-pager" wx:if="{{mailPages > 1}}">
+            <button class="btn btn-default btn-xs" bindtap="prevMailPage" disabled="{{mailPage <= 1}}">上一页</button>
+            <text class="auth-pager-info">{{mailPage}} / {{mailPages}}</text>
+            <button class="btn btn-default btn-xs" bindtap="nextMailPage" disabled="{{mailPage >= mailPages}}">下一页</button>
           </view>
         </block>
-        <view class="board-note">任务完成仅统计凭据有效人员；邮件统计覆盖所有开启合集监听的用户。每 20 秒自动刷新，也可下拉或点右上角刷新。</view>
+        <view class="board-empty" wx:else>今天与昨天暂无合集发信记录</view>
+        <view class="board-note">「邮件内」为该封邮件发出时的任务结果；「当前」为当日实时完成情况（含手动执行）。任务完成仅统计凭据有效人员；邮件统计覆盖所有开启合集监听的用户。每 20 秒自动刷新，也可下拉或点右上角刷新。</view>
       </view>
 
       <view class="ant-segmented">

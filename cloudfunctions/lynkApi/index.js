@@ -16,6 +16,7 @@ const {
 } = require('./lib/constants.js')
 const { bjDateStr, bjDayEndTs, buildCalendar, parseIsoDay, buildMonthView } = require('./lib/calendar.js')
 const { sendMail, hasMailConfig, scheduleBatchMailText } = require('./lib/mail.js')
+const { effectiveMail, getAdminMailSender } = require('./lib/mail-config.js')
 const { ok, fail } = require('./lib/response.js')
 const log = require('./lib/logger.js').scope('main')
 const createPrivacy = require('./lib/privacy.js')
@@ -227,6 +228,24 @@ async function setState(oid, patch) {
 async function getState(oid) {
   const r = await db.collection(C_STATE).where({ _openid: oid }).limit(1).get()
   return r.data && r.data[0]
+}
+
+// 管理员默认发件配置：单次云函数执行内短缓存，管理员保存后主动失效。
+// 成员自有发件配置优先，未配置则继承管理员默认；接收邮箱始终取本人。
+let _adminSenderCache = { at: 0, value: null }
+async function getDefaultMailSender(force) {
+  const now = Date.now()
+  if (!force && _adminSenderCache.at && now - _adminSenderCache.at < 10000) return _adminSenderCache.value
+  let value = null
+  try { value = await getAdminMailSender(db, getState) } catch (e) { log.warn('[mail] load admin sender fail', e && e.message) }
+  _adminSenderCache = { at: now, value: value }
+  return value
+}
+function invalidateDefaultMailSender() { _adminSenderCache = { at: 0, value: null } }
+async function resolveMail(oid, st) {
+  const state = st !== undefined ? st : await getState(oid)
+  const def = await getDefaultMailSender()
+  return effectiveMail(state, def)
 }
 
 // 自动任务用的配置判定：
@@ -836,12 +855,14 @@ const coupon = createCoupon({
 const { doCouponClaim } = coupon
 
 const auth = createAuth({
-  db: db, getConfigDoc: getConfigDoc, credentialDeleteInfo: credentialDeleteInfo
+  db: db, getConfigDoc: getConfigDoc, credentialDeleteInfo: credentialDeleteInfo,
+  getDefaultMailSender: getDefaultMailSender
 })
 const { isAdmin, getAuthDoc, ensureAuth, authView, taskAuthGate } = auth
 
 const timer = createTimer({
   lynk: lynk, db: db, getState: getState, setState: setState, getConfigDoc: getConfigDoc,
+  resolveMail: resolveMail,
   updateCred: updateCred, deleteCaptchaFile: deleteCaptchaFile,
   credentialDeleteInfo: credentialDeleteInfo,
   authView: auth.authView, ensureAuth: auth.ensureAuth, isAdmin: auth.isAdmin,
@@ -873,7 +894,9 @@ const {
 // 设置类接口（公告/邮箱/定时配置/令牌监听等）
 const settings = createSettings({
   db: db, isAdmin: auth.isAdmin, getState: getState, setState: setState,
-  taskAuthGate: auth.taskAuthGate, getSchedulePayload: getSchedulePayload
+  taskAuthGate: auth.taskAuthGate, getSchedulePayload: getSchedulePayload,
+  resolveMail: resolveMail, getDefaultMailSender: getDefaultMailSender,
+  invalidateDefaultMailSender: invalidateDefaultMailSender
 })
 
 // 电脑设备绑定与领克账号唯一约束（./lib/device-bind.js）

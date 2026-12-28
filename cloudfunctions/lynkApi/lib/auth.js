@@ -1,11 +1,12 @@
 // cloudfunctions/lynkApi/lib/auth.js — 任务授权：免费试用、广告续期、申请审批与管理员授权管理
 // 依赖常量直接引入；db / 配置读取 / 凭据过期信息由云函数入口注入。
 const {
-  C_AUTH, C_AUTH_LOG, C_CONFIG, C_SCHEDULE, C_SETTINGS, C_STATE,
+  C_AUTH, C_AUTH_LOG, C_CONFIG, C_MAIL_LOG, C_SCHEDULE, C_SETTINGS, C_STATE,
   DEFAULT_DEV_OPENIDS, ADMIN_MOBILE, DAY_MS, FREE_DAYS,
   AD_REWARD_DAYS, AD_DAILY_LIMIT, AD_COOLDOWN_MS
 } = require('./constants.js')
-const { bjDateStr, credInvalidActive } = require('./calendar.js')
+const { bjDateStr, bjDayEndTs, credInvalidActive } = require('./calendar.js')
+const { effectiveMail, hasMailConfig } = require('./mail-config.js')
 const { ok, fail, CODES } = require('./response.js')
 
 const log = require('./logger.js').scope('auth')
@@ -14,6 +15,7 @@ module.exports = function createAuth(ctx) {
   const db = ctx.db
   const getConfigDoc = ctx.getConfigDoc
   const credentialDeleteInfo = ctx.credentialDeleteInfo
+  const getDefaultMailSender = ctx.getDefaultMailSender
 
 function maskMobile(m) {
   const s = String(m || '').trim()
@@ -331,6 +333,19 @@ const BOARD_TASKS = [
   { key: 'coupon', label: '领券中心', autoField: 'lastAutoCouponDay' }
 ]
 
+function boardTaskEnabled(j, key) {
+  return key === 'sign' ? !!j.enabled : !!j[key + 'Enabled']
+}
+
+function boardTaskDoneOnDay(st, t, day) {
+  return st[t.autoField] === day ||
+    (t.doneDay && st[t.doneDay] === day) ||
+    (t.key === 'sign' && Array.isArray(st.signDays) && st.signDays.indexOf(day) >= 0) ||
+    (t.key === 'supplement' && Array.isArray(st.supplementHistory) &&
+      st.supplementHistory.some(function (h) { return h && h.day === day })) ||
+    (t.key === 'coupon' && st.couponTask && st.couponTask.at && bjDateStr(st.couponTask.at) === day)
+}
+
 async function adminTaskBoard(oid) {
   if (!(await isAdmin(oid))) return fail('仅管理员可用', 'NO_PERMISSION')
   const now = Date.now()
@@ -371,45 +386,92 @@ async function adminTaskBoard(oid) {
     const j = schByOid[id] || {}
     let dayAuto = 0
     BOARD_TASKS.forEach(function (t) {
-      const enabled = t.key === 'sign' ? !!j.enabled : !!j[t.key + 'Enabled']
+      const enabled = boardTaskEnabled(j, t.key)
       if (enabled) enabledByTask[t.key]++
       if (st[t.autoField] === today) { auto[t.key]++; dayAuto++ }
-      const doneToday = st[t.autoField] === today ||
-        (t.doneDay && st[t.doneDay] === today) ||
-        (t.key === 'sign' && Array.isArray(st.signDays) && st.signDays.indexOf(today) >= 0) ||
-        (t.key === 'supplement' && Array.isArray(st.supplementHistory) &&
-          st.supplementHistory.some(function (h) { return h && h.day === today })) ||
-        (t.key === 'coupon' && st.couponTask && st.couponTask.at && bjDateStr(st.couponTask.at) === today)
-      if (doneToday) any[t.key]++
+      if (boardTaskDoneOnDay(st, t, today)) any[t.key]++
     })
-    if (BOARD_TASKS.some(function (t) { return t.key === 'sign' ? !!j.enabled : !!j[t.key + 'Enabled'] })) enabledUsers++
+    if (BOARD_TASKS.some(function (t) { return boardTaskEnabled(j, t.key) })) enabledUsers++
     if (dayAuto > 0) activeAutoUsers++
   })
 
   // 邮件统计覆盖所有开启合集监听 / 已配置邮箱的用户（含已熔断者，其失败说明同样会发信）
+  // 发件口径：本人自有优先，否则继承管理员默认发件配置
+  let adminSender = null
+  try { if (getDefaultMailSender) adminSender = await getDefaultMailSender() } catch (e) { /* 忽略 */ }
   const mail = { batchSentToday: 0, batchPending: 0, listenEnabled: 0, mailConfigured: 0,
-    authLowSentToday: 0, recent: [] }
-  const recentRows = []
+    adminMailReady: !!(adminSender && adminSender.mailUser && adminSender.mailPass),
+    ownSenderUsers: 0, inheritedSenderUsers: 0,
+    authLowSentToday: 0, sentCountToday: 0, recent: [] }
   Object.keys(stByOid).forEach(function (id) {
     const st = stByOid[id] || {}
-    if (st.mailUser && st.mailPass && st.notifyEmail) mail.mailConfigured++
+    const eff = effectiveMail(st, adminSender)
+    if (hasMailConfig(eff)) {
+      mail.mailConfigured++
+      if (eff.hasOwnSender) mail.ownSenderUsers++
+      else mail.inheritedSenderUsers++
+    }
     if (st.notifyOnScheduleBatch) mail.listenEnabled++
     if (st.lastAuthLowNoticeDay === today) mail.authLowSentToday++
     const sentAt = Number(st.lastBatchMailAt || 0)
     if (sentAt && bjDateStr(sentAt) === today) mail.batchSentToday++
     const b = st.batchTaskResults
     if (st.notifyOnScheduleBatch && b && b.day === today && !b.sent) mail.batchPending++
-    if (sentAt) {
-      const results = (b && b.results) || {}
-      const keys = Object.keys(results)
-      const okCount = keys.filter(function (k) { return results[k] && results[k].ok }).length
-      recentRows.push({ mobile: maskMobile(cfgByOid[id] && cfgByOid[id].mobile),
-        at: sentAt, sentToday: bjDateStr(sentAt) === today,
-        okCount: okCount, failCount: keys.length - okCount })
+  })
+
+  // 最近合集发信：今天 + 昨天全部实际发出的邮件（含补发更新版），前端分页展示。
+  // 每行的 okCount/failCount 是「该封邮件发出当时」的结果；当日行另给 liveOk/liveTotal
+  // 反映该用户此刻的实际完成数，避免手动成功后仍停留在首封邮件的旧数字。
+  const yesterdayStart = bjDayEndTs(now - 2 * DAY_MS)
+  const yesterday = bjDateStr(now - DAY_MS)
+  const logRes = await db.collection(C_MAIL_LOG).orderBy('at', 'desc').limit(1000).get()
+  const recentRows = []
+  const seen = {}
+  const makeRow = function (id, at, okCount, failCount, total, updated) {
+    const day = bjDateStr(at)
+    const st = stByOid[id] || {}
+    const j = schByOid[id] || {}
+    const enabledTotal = BOARD_TASKS.filter(function (t) { return boardTaskEnabled(j, t.key) }).length
+    const liveOk = day === today
+      ? BOARD_TASKS.filter(function (t) { return boardTaskDoneOnDay(st, t, day) }).length
+      : null
+    return {
+      mobile: maskMobile(cfgByOid[id] && cfgByOid[id].mobile) || '未配置',
+      at: at, day: day, sentToday: day === today, updated: !!updated,
+      total: total, okCount: okCount, failCount: failCount,
+      liveOk: liveOk, liveTotal: liveOk == null ? null : enabledTotal
     }
+  }
+  const pushRow = function (row) {
+    const key = row.mobile + '@' + Math.floor(row.at / 1000) + '@' + row.okCount + '@' + row.failCount
+    if (seen[key]) return
+    seen[key] = true
+    recentRows.push(row)
+  }
+  ;(logRes.data || []).forEach(function (l) {
+    const at = Number(l.at || 0)
+    const id = String(l._openid || '')
+    if (!at || at < yesterdayStart || !id) return
+    const total = Number(l.total || 0)
+    const okCount = Number(l.okCount || 0)
+    const failCount = l.failCount != null ? Number(l.failCount) : Math.max(0, total - okCount)
+    pushRow(makeRow(id, at, okCount, failCount, total || (okCount + failCount), l.updated))
+  })
+  // 兼容上线前没有逐封日志的历史发信记录（从 state.lastBatchMailAt 补齐）
+  Object.keys(stByOid).forEach(function (id) {
+    const st = stByOid[id] || {}
+    const at = Number(st.lastBatchMailAt || 0)
+    if (!at || at < yesterdayStart) return
+    const results = (st.batchTaskResults && st.batchTaskResults.day === bjDateStr(at) &&
+      st.batchTaskResults.results) || {}
+    const keys = Object.keys(results)
+    const okCount = keys.filter(function (k) { return results[k] && results[k].ok }).length
+    pushRow(makeRow(id, at, okCount, keys.length - okCount, keys.length, false))
   })
   recentRows.sort(function (a, b) { return b.at - a.at })
-  mail.recent = recentRows.slice(0, 8)
+  mail.recent = recentRows
+  mail.recentDays = [yesterday, today]
+  mail.sentCountToday = recentRows.filter(function (r) { return r.day === today }).length
 
   return ok({
     day: today, updatedAt: now,

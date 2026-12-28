@@ -15,6 +15,9 @@ module.exports = function createSettings(ctx) {
   const setState = ctx.setState
   const taskAuthGate = ctx.taskAuthGate
   const getSchedulePayload = ctx.getSchedulePayload
+  const resolveMail = ctx.resolveMail
+  const getDefaultMailSender = ctx.getDefaultMailSender
+  const invalidateDefaultMailSender = ctx.invalidateDefaultMailSender
 
 async function getNoticeDoc() {
   try {
@@ -86,11 +89,20 @@ async function saveHarBoxes(oid, box1, box2) {
 }
 
 // ---------- 通知邮箱 ----------
+// 发件邮箱默认采用管理员配置：
+// - 管理员保存 SMTP 配置作为全局默认发件源；
+// - 普通用户只需设置接收邮箱，未配置发件时自动继承管理员默认，线上已配置自有发件的不改动。
 async function saveMail(oid, event) {
   const m = (event && event.mail) || {}
   const notify = String(m.notifyEmail || '').trim()
-  const from = String(m.mailUser || '').trim()
   if (!/^\S+@\S+\.\S+$/.test(notify)) return fail('接收邮箱格式不正确', 'BAD_EMAIL')
+  if (!(await isAdmin(oid))) {
+    await setState(oid, { notifyEmail: notify })
+    const eff = await resolveMail(oid)
+    return ok({ notifyEmail: notify, mailUser: eff.mailUser,
+      fromAdmin: eff.fromAdmin, hasOwnSender: eff.hasOwnSender, isAdmin: false })
+  }
+  const from = String(m.mailUser || '').trim()
   if (!/^\S+@\S+\.\S+$/.test(from)) return fail('发件邮箱格式不正确', 'BAD_FROM_EMAIL')
   // 已保存过授权码时留空表示「不修改」，沿用云端已存授权码；首次配置必须填写
   const stOld = await getState(oid) || {}
@@ -99,20 +111,33 @@ async function saveMail(oid, event) {
   await setState(oid, {
     notifyEmail: notify, mailUser: from, mailPass: pass,
     smtpHost: String(m.smtpHost || stOld.smtpHost || 'smtp.qq.com').trim() || 'smtp.qq.com',
-    smtpPort: Number(m.smtpPort || stOld.smtpPort || 465) || 465
+    smtpPort: Number(m.smtpPort || stOld.smtpPort || 465) || 465,
+    mailUpdatedAt: Date.now()
   })
-  return ok({ notifyEmail: notify, mailUser: from })
+  if (invalidateDefaultMailSender) invalidateDefaultMailSender()
+  return ok({ notifyEmail: notify, mailUser: from, fromAdmin: false, hasOwnSender: true, isAdmin: true })
 }
 
 async function getMail(oid) {
   const st = await getState(oid) || {}
-  return ok({ notifyEmail: st.notifyEmail || '', mailUser: st.mailUser || '',
-    smtpHost: st.smtpHost || 'smtp.qq.com', smtpPort: st.smtpPort || 465, hasMailPass: !!st.mailPass })
+  const eff = await resolveMail(oid, st)
+  const def = await getDefaultMailSender()
+  return ok({
+    notifyEmail: st.notifyEmail || '',
+    mailUser: eff.mailUser,
+    smtpHost: eff.smtpHost,
+    smtpPort: eff.smtpPort,
+    hasMailPass: !!eff.mailPass,
+    hasOwnSender: eff.hasOwnSender,
+    fromAdmin: eff.fromAdmin,
+    adminMailReady: !!(def && def.mailUser && def.mailPass),
+    isAdmin: !!(await isAdmin(oid))
+  })
 }
 
 async function sendTestMail(oid) {
-  const st = await getState(oid) || {}
-  return ok(await sendMail(st, 'Ly-ZR助手 · 测试邮件', '收到这封邮件，说明接收邮箱配置成功。\n时间：' + new Date().toLocaleString('zh-CN')))
+  const eff = await resolveMail(oid)
+  return ok(await sendMail(eff, 'Ly-ZR助手 · 测试邮件', '收到这封邮件，说明接收邮箱配置成功。\n时间：' + new Date().toLocaleString('zh-CN')))
 }
 
 // ---------- 定时任务开关与时间（签到/分享/打卡/评论/补签/领券各自独立） ----------

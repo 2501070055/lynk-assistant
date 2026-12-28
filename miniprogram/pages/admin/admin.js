@@ -29,6 +29,10 @@ Page({
     board: null,
     boardTimeText: '',
     boardTaskRows: [],
+    mailPage: 1,
+    mailPages: 1,
+    mailPageSize: 8,
+    pageMailRows: [],
     adUnitId: '',
     adUnitInput: '',
     savingAdUnit: false,
@@ -85,6 +89,17 @@ Page({
     return p(d.getUTCHours()) + ':' + p(d.getUTCMinutes()) + ':' + p(d.getUTCSeconds())
   },
 
+  fmtMailDayTime: function (ts, day, days) {
+    if (!ts) return ''
+    const d = new Date(Number(ts) + 8 * 3600000)
+    const p = function (n) { return n < 10 ? '0' + n : '' + n }
+    const hm = p(d.getUTCHours()) + ':' + p(d.getUTCMinutes())
+    const list = days || []
+    if (day && list[0] === day) return '昨天 ' + hm
+    if (day && list[1] === day) return '今天 ' + hm
+    return (d.getUTCMonth() + 1) + '-' + p(d.getUTCDate()) + ' ' + hm
+  },
+
   // ---------- 管理员数据 ----------
   loadAdminData: function () {
     this.loadAdminUsers()
@@ -132,12 +147,36 @@ Page({
         return { key: x[0], label: x[1], auto: Number(auto[x[0]]) || 0, any: Number(any[x[0]]) || 0 }
       })
       const mail = Object.assign({}, r.mail || {})
+      const days = mail.recentDays || []
       mail.recent = (mail.recent || []).map(function (m) {
-        return Object.assign({}, m, { atText: self.fmtTime(m.at) })
+        return Object.assign({}, m, {
+          atText: self.fmtTime(m.at),
+          dayText: self.fmtMailDayTime(m.at, m.day, days),
+          hasLive: m.liveOk != null
+        })
       })
       const board = Object.assign({}, r, { mail: mail })
       self.setData({ board: board, boardTaskRows: rows, boardTimeText: self.fmtClock(board.updatedAt) })
+      self.applyMailPage()
     }).catch(function (e) { if (!silent) util.softLoadFail(self, e, 'mine') })
+  },
+  applyMailPage: function () {
+    const all = (this.data.board && this.data.board.mail && this.data.board.mail.recent) || []
+    const size = this.data.mailPageSize || 8
+    const pages = Math.max(1, Math.ceil(all.length / size))
+    const page = Math.min(Math.max(1, this.data.mailPage), pages)
+    const pageMailRows = all.slice((page - 1) * size, page * size)
+    this.setData({ mailPage: page, mailPages: pages, pageMailRows: pageMailRows })
+  },
+  prevMailPage: function () {
+    if (this.data.mailPage <= 1) return
+    this.setData({ mailPage: this.data.mailPage - 1 })
+    this.applyMailPage()
+  },
+  nextMailPage: function () {
+    if (this.data.mailPage >= this.data.mailPages) return
+    this.setData({ mailPage: this.data.mailPage + 1 })
+    this.applyMailPage()
   },
   loadCredentialStats: function () {
     const self = this

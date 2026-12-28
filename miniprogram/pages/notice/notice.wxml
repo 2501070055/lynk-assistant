@@ -28,9 +28,9 @@
              value="{{notifyEmail}}" data-field="notifyEmail" bindinput="onInput" />
     </view>
 
-    <view class="card offset-l">
-      <view class="card-title">发件邮箱（SMTP）</view>
-      <view class="card-sub">邮件由此邮箱发出，授权码在邮箱设置里生成</view>
+    <view class="card offset-l" wx:if="{{isAdmin}}">
+      <view class="card-title">发件邮箱（SMTP · 全局默认）</view>
+      <view class="card-sub">此处配置作为所有人的默认发件邮箱；成员如已单独配置发件邮箱则仍以各自配置为准</view>
       <input class="input" type="text" placeholder="发件邮箱 例如 xxx@qq.com"
              value="{{mailUser}}" data-field="mailUser" bindinput="onInput" />
       <input class="input" type="text" placeholder="邮箱授权码{{hasMailPass ? '（已保存，留空则不修改）' : ''}}"
@@ -42,9 +42,15 @@
       <view class="hint">QQ 邮箱默认 smtp.qq.com / 465；163 邮箱 smtp.163.com / 465。</view>
     </view>
 
+    <view class="card offset-l" wx:else>
+      <view class="card-title">发件邮箱（默认）</view>
+      <view class="card-sub">由管理员统一配置，你只需设置上方接收邮箱即可接收任务报告与合集邮件</view>
+      <view class="hint">当前发件：{{mailUser || '管理员尚未配置发件邮箱'}}{{mailFromAdmin ? '（来自管理员配置）' : (hasOwnSender ? '（沿用你的自有发件配置）' : '')}}</view>
+    </view>
+
     <view class="card">
       <view class="btn-row">
-        <button class="btn btn-primary" bindtap="save" disabled="{{saving}}">{{saving ? '保存中' : '保存邮箱配置'}}</button>
+        <button class="btn btn-primary" bindtap="save" disabled="{{saving}}">{{saving ? '保存中' : (isAdmin ? '保存邮箱配置' : '保存接收邮箱')}}</button>
         <button class="btn btn-default" bindtap="testMail" disabled="{{!mailConfigured}}">发送测试邮件</button>
       </view>
       <view class="hint">已取消 TOKEN 到期前 3 天邮件提醒；执行每日任务或查询状态时会自动续期并同步登录凭据有效期。</view>
