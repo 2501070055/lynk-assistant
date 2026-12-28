@@ -159,7 +159,9 @@ button.task-row-btn {
 .qqgroup-main { flex: 1; min-width: 0; }
 .qqgroup-card .card-sub { display: block; }
 .qqgroup-value {
-  margin-top: 6rpx;
+  display: inline-block;
+  margin-top: 0;
+  padding: 12rpx 0;
   font-size: 30rpx;
   font-weight: 600;
   color: var(--brand);

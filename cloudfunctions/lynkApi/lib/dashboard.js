@@ -87,7 +87,10 @@ module.exports = function createDashboard(ctx) {
   }
 
   async function getDashboard(oid, event) {
-    const notice = await getNotice(oid)
+    const notice = await getNotice(oid).catch(function (e) {
+      log.warn('[dashboard] getNotice fail', e && e.message)
+      return { content: '', updatedAt: 0, canEdit: false }
+    })
     const qqGroup = await getQQGroup(oid).catch(function (e) {
       log.warn('[dashboard] getQQGroup fail', e && e.message)
       return { qqGroup: '', updatedAt: 0, canEdit: false }
