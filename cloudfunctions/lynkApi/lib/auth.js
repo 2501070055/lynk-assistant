@@ -5,7 +5,7 @@ const {
   DEFAULT_DEV_OPENIDS, ADMIN_MOBILE, DAY_MS, FREE_DAYS,
   AD_REWARD_DAYS, AD_DAILY_LIMIT, AD_COOLDOWN_MS
 } = require('./constants.js')
-const { bjDateStr } = require('./calendar.js')
+const { bjDateStr, credInvalidActive } = require('./calendar.js')
 const { ok, fail, CODES } = require('./response.js')
 
 const log = require('./logger.js').scope('auth')
@@ -256,7 +256,7 @@ async function adminListAuth(oid, suffix) {
   const invalidByOid = {}
   ;(stRes.data || []).forEach(function (s) {
     const id = String(s._openid || '')
-    if (id && s.credInvalid === true) invalidByOid[id] = true
+    if (id && credInvalidActive(s)) invalidByOid[id] = true
   })
   const sf = mobileSuffix(suffix)
   // 已注销用户的授权文档仅作匿名留存（deletedAt 标记，手机号/申请信息已清空），不再出现在授权列表
@@ -308,7 +308,7 @@ async function adminCredentialStats(oid) {
   const invalidByOid = {}
   ;(stRes.data || []).forEach(function (s) {
     const id = String(s._openid || '')
-    if (id && s.credInvalid === true) invalidByOid[id] = true
+    if (id && credInvalidActive(s)) invalidByOid[id] = true
   })
   let valid = 0, invalid = 0
   Object.keys(byOid).forEach(function (id) {

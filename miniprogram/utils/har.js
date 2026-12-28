@@ -193,10 +193,8 @@ function parseLoginHar(text) {
     })
   }
   if (info.id && !tokens.accountId) tokens.accountId = String(info.id)
-  if (info.mobile) {
-    var m = String(info.mobile)
-    tokens.mobile = m.length >= 7 ? (m.slice(0, 3) + '****' + m.slice(-4)) : m
-  }
+  // 解析阶段保留明文手机号入库（展示层用 maskMobile 脱敏），避免把打码值写进云端配置
+  if (info.mobile) tokens.mobile = String(info.mobile).trim()
   if (info.deviceId && !tokens.deviceId) tokens.deviceId = String(info.deviceId)
   if (info.displayName) tokens.displayName = String(info.displayName)
   tokens.source = 'import-login-har'
@@ -355,6 +353,14 @@ function mask(s) {
   return s.length > 8 ? (s.slice(0, 4) + '****' + s.slice(-4)) : (s ? '****' : '')
 }
 
+// 展示层手机号脱敏：明文 11 位 → 138****8000；已是脱敏值（含 *）或空值原样返回，避免二次打码
+function maskMobile(m) {
+  var s = String(m || '').trim()
+  if (!s) return ''
+  if (s.indexOf('*') >= 0) return s
+  return s.length >= 7 ? (s.slice(0, 3) + '****' + s.slice(-4)) : s
+}
+
 // ===== 统一凭据 HAR 解析：自动识别「小程序登录」与「APP 登录」 =====
 function isMiniLoginEntry(e) {
   var req = e.request || {}
@@ -386,8 +392,8 @@ function parseMiniLoginHar(text) {
     if (!tks.token) return
     var d = body.data || body
     var info = d.centerUserInfoDto || d.userInfo || d.userInfoDto || {}
-    var rawMobile = String(info.mobile || tks.mobile || '')
-    var mobile = rawMobile.length >= 7 ? (rawMobile.slice(0, 3) + '****' + rawMobile.slice(-4)) : rawMobile
+    // 明文手机号用于入库与云端探测关联；展示层再经 maskMobile 脱敏
+    var mobile = String(info.mobile || tks.mobile || '').trim()
     tks.mobile = mobile
     tks.displayName = String(info.displayName || info.nickName || '')
     tks.accountId = String(info.id || '')
@@ -451,5 +457,6 @@ module.exports = {
   parseCredentialHar: parseCredentialHar,
   extractTokens: extractTokens,
   isUuidLike: isUuidLike,
-  mask: mask
+  mask: mask,
+  maskMobile: maskMobile
 }

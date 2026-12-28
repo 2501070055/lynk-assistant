@@ -3,6 +3,7 @@
 // 依赖（db/状态读取/状态查询/日历查询等）由云函数入口注入，方便独立维护。
 const log = require('./logger.js').scope('dashboard')
 const { spreadTimes } = require('./schedule-spread.js')
+const { credInvalidActive } = require('./calendar.js')
 
 module.exports = function createDashboard(ctx) {
   const db = ctx.db
@@ -19,7 +20,7 @@ module.exports = function createDashboard(ctx) {
   async function getConfigMasked(oid) {
     const cfg = maskConfig(await getConfigDoc(oid)) || {}
     const st = await getState(oid) || {}
-    cfg.credInvalid = !!st.credInvalid
+    cfg.credInvalid = credInvalidActive(st)
     cfg.credInvalidDetail = st.credInvalidDetail || ''
     return cfg
   }

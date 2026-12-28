@@ -32,11 +32,6 @@ Page({
     commentScheduleTime: '11:00',
     supplementScheduleTime: '12:00',
     couponScheduleTime: '13:00',
-    // 登录凭据自动保活（通知页唯一开关；固定凌晨 01:00 执行，到期前第 4 天续期 30 天）
-    keepAliveEnabled: false,
-    keepAliveSaving: false,
-    lastKeepAliveAt: '',
-    lastKeepAliveText: '',
     // 折叠交互（纯前端，默认收起）
     scheduleTasksExpanded: false,  // 定时任务合集下的四个定时任务
     enabledScheduleCount: 0,       // 四个定时任务中已开启的数量（执行开关，来自控制台）
@@ -72,8 +67,6 @@ Page({
           couponEnabled: false, couponHour: 13, couponMinute: 0 },
         scheduleTime: '08:00', shareScheduleTime: '09:00', partnerScheduleTime: '10:00', commentScheduleTime: '11:00',
         supplementScheduleTime: '12:00', couponScheduleTime: '13:00',
-        keepAliveEnabled: false,
-        lastKeepAliveAt: '', lastKeepAliveText: '',
         scheduleTasksExpanded: false, enabledScheduleCount: 0,
         batchMailInclude: { sign: true, share: true, partner: true, comment: true, supplement: true, coupon: true },
         batchMailIncludeCount: 6
@@ -112,15 +105,6 @@ Page({
     }).catch(function (e) { util.softLoadFail(self, e, 'notice') })
     // 读取四个定时任务的执行开关与时间（与控制台共用同一份配置）
     self.loadSchedule()
-    // 读取登录凭据自动保活开关与最近保活记录（执行时间固定凌晨 01:00，无时间选择）
-    api.getCredKeepAlive().then(function (r) {
-      if (!r) return
-      self.setData({
-        keepAliveEnabled: !!r.enabled,
-        lastKeepAliveAt: r.lastAt ? util.fmtTime(r.lastAt) : '',
-        lastKeepAliveText: (r.lastAt ? util.fmtTime(r.lastAt) + ' · ' : '') + (r.lastDetail || '')
-      })
-    }).catch(function (e) { util.softLoadFail(self, e, 'notice') })
   },
 
   requireLogin: function () {
@@ -216,26 +200,6 @@ Page({
     }).catch(function (e) {
       self.setData({ scheduleBatchSwitching: false })
       wx.showToast({ title: (e && (e.msg || e.message)) || '设置失败', icon: 'none' })
-    })
-  },
-
-  // 登录凭据自动保活开关（通知页唯一入口；用户仅能开关，固定凌晨 01:00 执行）
-  toggleKeepAlive: function () {
-    if (!this.requireLogin()) return
-    if (this.data.keepAliveSaving) return
-    const self = this
-    const next = !this.data.keepAliveEnabled
-    // 云端 setCredKeepAlive 受隐私闸门保护：本机/云端未同意当前版本时需先征得单独同意
-    app.requestPrivacyConsent('登录凭据自动保活').then(function (agreed) {
-      if (!agreed) return
-      self.setData({ keepAliveSaving: true })
-      api.setCredKeepAlive({ enabled: next }).then(function () {
-        self.setData({ keepAliveSaving: false, keepAliveEnabled: next })
-        wx.showToast({ title: next ? '自动保活已开启（每日 01:00）' : '自动保活已关闭', icon: 'success' })
-      }).catch(function (e) {
-        self.setData({ keepAliveSaving: false })
-        wx.showToast({ title: (e && (e.msg || e.message)) || '设置失败', icon: 'none' })
-      })
     })
   },
 

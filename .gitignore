@@ -1,32 +1,36 @@
-# 依赖
+# Windows
+[Dd]esktop.ini
+Thumbs.db
+$RECYCLE.BIN/
+
+# macOS
+.DS_Store
+.fseventsd
+.Spotlight-V100
+.TemporaryItems
+.Trashes
+
+# Node.js
 node_modules/
 
-# 微信开发者工具本地个人配置
+# 微信开发者工具本体与安装包（本地工具，非项目源码）
+Tencent/
+wechat-devtools/
+
+# 微信开发者工具本地个人配置（含本机路径，不应入库）
 project.private.config.json
 
-# 本地凭据 / 抓包 / 导出
-lynk_credentials_*.json
-*.har
-.workbuddy/
-.env
-*.pem
-
-# 电脑端工具本地产物
-desktop/session.json
-desktop/.lynk_bind_state.json
-desktop/__pycache__/
-desktop/build/__pycache__/
-desktop/dist*/
-desktop/build/build_bind*/
-desktop/build/build_win7/
-desktop/build/spec*/
-
-# 日志与备份
+# 日志与缓存
 *.log
-*.bak
-*.bak-*
+debug.log
 
-# 系统文件
-.DS_Store
-Thumbs.db
-Desktop.ini
+# 本地凭据与临时备份（含敏感信息或临时产物，禁止入库）
+lynk_credentials_*.json
+*.bak-oneclick
+.workbuddy/backup-*/
+.workbuddy/partner-current/
+.workbuddy/preview-*.json
+.workbuddy/hosts.backup
+.workbuddy/ref-lynkco/
+.workbuddy/.bind-device-key
+

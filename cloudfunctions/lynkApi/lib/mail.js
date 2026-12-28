@@ -69,9 +69,12 @@ function scheduleBatchMailText(status, tasks, include) {
   }
   // 打卡
   if (show('partner') && t.partner) {
-    lines.push('【领地伙伴打卡】' + (t.partner.ok ? '成功' : '失败'))
-    if (t.partner.ok) {
-      const d = t.partner.data || {}
+    const d = t.partner.data || {}
+    const skipped = !!(t.partner.skipped || d.skipped)
+    lines.push('【领地伙伴打卡】' + (t.partner.ok ? (skipped ? '跳过' : '成功') : '失败'))
+    if (skipped) {
+      lines.push('  说明：' + (d.msg || t.partner.error || '官方活动未开启，已跳过（不占用补跑次数）'))
+    } else if (t.partner.ok) {
       if (d.already) lines.push('  结果：今日已完成（未重复加分）')
       if (d.storeName) lines.push('  门店：' + d.storeName + (d.hbId ? '（' + d.hbId + '）' : ''))
       if (d.delta != null) lines.push('  到账能量体：' + (d.delta > 0 ? '+' : '') + d.delta)

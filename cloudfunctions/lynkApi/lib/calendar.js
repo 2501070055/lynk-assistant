@@ -7,6 +7,25 @@ function bjDateStr(ts) {
   return d.getUTCFullYear() + '-' + p(d.getUTCMonth() + 1) + '-' + p(d.getUTCDate())
 }
 
+// 给定时间戳所在北京时间自然日的 24:00（即次日 00:00）毫秒时间戳
+function bjDayEndTs(ts) {
+  const t = ts == null ? Date.now() : Number(ts)
+  const d = new Date(t + 8 * 3600000)
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) + 86400000 - 8 * 3600000
+}
+
+// 凭据熔断截止：熔断当日北京时间 24:00，次日 00:00 自动放行重试。
+// 兼容旧数据：未写 credInvalidUntil 时按 credInvalidAt 所在自然日 24:00 计算；缺时间戳视为已过期。
+function credInvalidUntil(st) {
+  if (!st || st.credInvalid !== true) return 0
+  return Number(st.credInvalidUntil || 0) || bjDayEndTs(Number(st.credInvalidAt || 0))
+}
+
+function credInvalidActive(st, now) {
+  const until = credInvalidUntil(st)
+  return !!until && (now == null ? Date.now() : Number(now)) < until
+}
+
 // 生成最近 n 天的签到日历（北京时间），signedDays 为已签到日期集合
 function buildCalendar(signedDays, n) {
   const set = {}; (signedDays || []).forEach(function (d) { set[d] = true })
@@ -71,6 +90,9 @@ function buildMonthView(signedMap, year, month, supplementedSet) {
 
 module.exports = {
   bjDateStr: bjDateStr,
+  bjDayEndTs: bjDayEndTs,
+  credInvalidUntil: credInvalidUntil,
+  credInvalidActive: credInvalidActive,
   buildCalendar: buildCalendar,
   parseIsoDay: parseIsoDay,
   buildMonthView: buildMonthView

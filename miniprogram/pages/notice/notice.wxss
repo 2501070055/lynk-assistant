@@ -56,7 +56,3 @@
   color: var(--ink); line-height: 1.4;
 }
 .task-row .token-check-time { margin-top: 12rpx; padding: 0; }
-
-/* 刷新令牌监听：邮箱未配置时置灰，点击仍提示配置路径 */
-.ui-switch.ui-switch-disabled { opacity: .4; }
-.token-check-time.is-disabled { opacity: .45; }

@@ -148,14 +148,25 @@ async function commentFlow(cred, opts) {
     }
   }
   const rr = await C.writeReplay(
-    async function () {
+    async function (i) {
       const sinceMs = Date.now()
       const resp = await postComment(token, articleId, content, meta.authorId, meta.cover)
       const code = resp && resp.code != null ? String(resp.code) : ''
       const okSub = code === '200' || code === 'success'
       if (okSub) await notifySubmitted(code)
+      // 鉴权类响应不等于凭据真的失效：用只读探测复核当前 token，
+      // 区分「领克单接口瞬时异常」与「登录凭据失效」，避免误熔断连累当天其余任务。
+      const authHit = !okSub && (C.isTokenError(resp) || C.looksAuthFailed(resp))
+      let tokenAlive = false
+      if (authHit) {
+        try {
+          const pr = await C.probeToken(token)
+          tokenAlive = !!(pr && pr.ok)
+        } catch (e) { tokenAlive = false }
+        if (tokenAlive) console.log('[commentFlow] transient auth error but token alive, code=' + code)
+      }
       return { resp: resp, code: code, validate: code.indexOf('validate') >= 0,
-        ok: okSub, sinceMs: sinceMs }
+        ok: okSub, sinceMs: sinceMs, attempt: i + 1, authHit: authHit, tokenAlive: tokenAlive }
     },
     async function (sub) {
       if (sub.validate) return { landed: true }
@@ -168,8 +179,11 @@ async function commentFlow(cred, opts) {
       return { landed: sub.ok || credit.credited, value: after, credit: credit }
     },
     { shouldStop: function (sub) {
-      return sub.validate || C.isTokenError(sub.resp) || C.looksAuthFailed(sub.resp) ||
-        (!sub.ok && !C.isTransientBiz(sub.resp))
+      if (sub.validate) return true
+      // 探测确认 token 失效 → 立即停止；探测有效仅评论接口瞬时鉴权异常 →
+      // 先复查是否已发出，未发出则安全重发一次（最多两次提交，防重复发帖/风控）
+      if (sub.authHit) return !sub.tokenAlive || sub.attempt >= 2
+      return !sub.ok && !C.isTransientBiz(sub.resp)
     } }
   )
   const sub = rr.result || {}
@@ -194,10 +208,11 @@ async function commentFlow(cred, opts) {
   console.log('[commentFlow] ' + JSON.stringify({
     articleId: articleId, title: result.title, content: content.slice(0, 40),
     postCode: code, ok: ok, before: before, after: after, delta: result.delta,
-    credited: credit.credited, attempts: rr.attempts, replayed: rr.replayed
+    credited: credit.credited, attempts: rr.attempts, replayed: rr.replayed,
+    authHit: !!sub.authHit, tokenAlive: sub.tokenAlive === true
   }))
 
-  if (ok) {
+  if (ok || credit.credited) {
     result.ok = true
     result.code = 'OK'
     result.already = false
@@ -207,6 +222,14 @@ async function commentFlow(cred, opts) {
     return result
   }
   if (C.isTokenError(resp) || C.looksAuthFailed(resp)) {
+    // 只读探测仍确认 token 有效 → 属领克接口瞬时鉴权异常，不写 TOKEN_INVALID / 不触发熔断，
+    // 保留当天补跑机会（定时任务按 30 分钟延迟最多再补跑 2 次）
+    if (sub.tokenAlive === true) {
+      result.code = 'COMMENT_FAIL'
+      result.detail = '评论接口瞬时鉴权异常（登录凭据探测有效，' + (code || '空') +
+        '，已尝试 ' + rr.attempts + ' 次），等待补跑重试'
+      return result
+    }
     result.code = 'TOKEN_INVALID'
     result.detail = '登录凭据已失效，请重新登录'
     return result

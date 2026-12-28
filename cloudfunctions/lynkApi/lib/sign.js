@@ -1,6 +1,6 @@
 // cloudfunctions/lynkApi/lib/sign.js — 签到、月度签到日历与补签
 // 依赖（lynk 客户端 / 配置与状态读写 / 凭据更新）由云函数入口注入，函数边界与原 index.js 保持一致。
-const { bjDateStr, buildMonthView, parseIsoDay, buildCalendar } = require('./calendar.js')
+const { bjDateStr, bjDayEndTs, buildMonthView, parseIsoDay, buildCalendar } = require('./calendar.js')
 const { ok, fail } = require('./response.js')
 const log = require('./logger.js').scope('sign')
 
@@ -55,7 +55,9 @@ function credOf(cfg) {
 }
 
 async function markCredInvalid(oid, msg) {
-  await setState(oid, { credInvalid: true, credInvalidDetail: msg || '', credInvalidAt: Date.now() })
+  const now = Date.now()
+  await setState(oid, { credInvalid: true, credInvalidDetail: msg || '',
+    credInvalidAt: now, credInvalidUntil: bjDayEndTs(now) })
 }
 
 async function doSign(oid) {

@@ -22,7 +22,6 @@ from typing import Any
 
 import lynk_mp_har as core
 
-# 设备访问密钥不在仓库提供：运行时设置环境变量 LYNK_BIND_DEVICE_KEY（与云函数环境变量一致）。
 BIND_DEVICE_KEY = ""
 
 LOCK = threading.RLock()

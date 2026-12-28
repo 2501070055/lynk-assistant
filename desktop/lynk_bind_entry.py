@@ -26,7 +26,7 @@ def run() -> int:
     if not has_bind:
         extra.extend(["--bind", "--agree-desktop"])
     has_key = any(a == "--device-key" or a.startswith("--device-key=") for a in argv)
-    if not has_key and BIND_DEVICE_KEY:
+    if not has_key:
         extra.extend(["--device-key", BIND_DEVICE_KEY])
     return main(extra + argv)
 

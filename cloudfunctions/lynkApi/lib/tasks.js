@@ -78,7 +78,8 @@ module.exports = function createTasks(ctx) {
         at: Date.now(), detail: r.detail || '', code: r.code || ''
       }, spec.failFields ? spec.failFields(r) : {})
       await setState(oid, patch)
-      return fail(r.detail || spec.failText, spec.failCode)
+      // 透传 flow 原始业务码（如 PARTNER_INACTIVE 活动未开启），便于定时任务识别并跳过而非计入补跑
+      return fail(r.detail || spec.failText, r.code || spec.failCode)
     }
 
     return ok(r)

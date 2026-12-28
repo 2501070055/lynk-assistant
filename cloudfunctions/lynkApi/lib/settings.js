@@ -1,7 +1,6 @@
-// cloudfunctions/lynkApi/lib/settings.js — 公告、HAR 展示框、通知邮箱、定时配置、登录凭据保活等设置类接口
+// cloudfunctions/lynkApi/lib/settings.js — 公告、HAR 展示框、通知邮箱、定时配置等设置类接口
 const {
-  C_NOTICE, C_SETTINGS, C_SCHEDULE, DEFAULT_DEV_OPENIDS, SCHEDULE_SPREAD_SPECS,
-  CRED_KEEPALIVE_DAYS, CRED_KEEPALIVE_HOUR, CRED_KEEPALIVE_MINUTE
+  C_NOTICE, C_SETTINGS, C_SCHEDULE, DEFAULT_DEV_OPENIDS, SCHEDULE_SPREAD_SPECS
 } = require('./constants.js')
 const { spreadTimes, isDefaultSlot } = require('./schedule-spread.js')
 const { bjDateStr } = require('./calendar.js')
@@ -231,64 +230,19 @@ async function getBatchMailInclude(oid) {
   } })
 }
 
-// ---------- 登录凭据自动保活（通知页唯一开关；不依赖邮箱） ----------
-// 用户只有开/关权限，执行时间固定为北京时间凌晨 01:00；
-// refreshToken 仍有效时什么都不做；到期前第 4 天自动续期顺延 30 天并替换快过期凭据。
-// 旧「刷新令牌有效性监听」已取消，读写仅保留对旧开关字段的兼容，不再提供监听接口。
-async function setCredKeepAlive(oid, event) {
-  const s = event || {}
-  const st = await getState(oid) || {}
-  const enabled = s.enabled != null ? !!s.enabled
-    : (st.credKeepAliveEnabled === undefined ? !!st.tokenCheckEnabled : !!st.credKeepAliveEnabled)
-  const data = {
-    credKeepAliveEnabled: enabled,
-    // 固定凌晨 01:00，忽略客户端传入的 hour/minute，并覆盖线上老用户曾自定义的时间
-    tokenCheckHour: CRED_KEEPALIVE_HOUR,
-    tokenCheckMinute: CRED_KEEPALIVE_MINUTE
-  }
-  await setState(oid, data)
-  return ok({
-    enabled: enabled,
-    renewBeforeDays: CRED_KEEPALIVE_DAYS,
-    hour: data.tokenCheckHour,
-    minute: data.tokenCheckMinute
-  })
+// ---------- 登录凭据定时保活已取消（旧 action 契约兼容） ----------
+// 凭据续期统一由业务链路 ensureToken 被动续期完成，并写回服务端新签的 refreshExpireAt；
+// 不再有独立定时保活任务、开关或最近保活记录。以下接口仅兼容旧版小程序调用，不再写库。
+const KEEP_ALIVE_RETIRED = '登录凭据已改为执行任务或查询时自动续期并同步有效期，无需定时保活'
+function retiredKeepAlive() {
+  return ok({ enabled: true, skipped: true, reason: KEEP_ALIVE_RETIRED })
 }
-
-async function getCredKeepAlive(oid) {
-  const st = await getState(oid) || {}
-  const enabled = st.credKeepAliveEnabled === undefined ? !!st.tokenCheckEnabled : !!st.credKeepAliveEnabled
-  return ok({
-    enabled: enabled,
-    renewBeforeDays: CRED_KEEPALIVE_DAYS,
-    hour: CRED_KEEPALIVE_HOUR,
-    minute: CRED_KEEPALIVE_MINUTE,
-    lastAt: st.lastCredKeepAliveAt || st.lastTokenCheckAt || 0,
-    lastDetail: st.lastCredKeepAliveDetail || st.lastTokenCheckDetail || ''
-  })
-}
-
-// 老版本小程序（3.0.2 / 3.1.0）契约兼容：仅映射到新保活开关，忽略旧时间设置，不恢复旧监听与提醒邮件。
-async function setTokenCheck(oid, event) {
-  const s = (event && event.config) || {}
-  return setCredKeepAlive(oid, { enabled: s.enabled })
-}
-
-async function getTokenCheck(oid) {
-  const r = await getCredKeepAlive(oid)
-  return ok({
-    enabled: r.data.enabled,
-    mailConfigured: true,
-    hour: r.data.hour,
-    minute: r.data.minute,
-    lastAt: r.data.lastAt,
-    lastValid: null,
-    lastDetail: r.data.lastDetail
-  })
-}
-
-async function checkTokenOnInvalid(oid) {
-  return ok({ skipped: true, reason: '旧失效监听已由登录凭据自动保活替代' })
+async function setCredKeepAlive() { return retiredKeepAlive() }
+async function getCredKeepAlive() { return retiredKeepAlive() }
+async function setTokenCheck() { return retiredKeepAlive() }
+async function getTokenCheck() { return retiredKeepAlive() }
+async function checkTokenOnInvalid() {
+  return ok({ skipped: true, reason: KEEP_ALIVE_RETIRED })
 }
 
 

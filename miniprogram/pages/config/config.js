@@ -452,7 +452,7 @@ Page({
       refreshMask: har.mask(t.refreshToken),
       deviceId: t.deviceId || '-',
       accountId: t.accountId || '-',
-      mobile: t.mobile || '-',
+      mobile: har.maskMobile(t.mobile) || '-',
       displayName: t.displayName || '-',
       expireText: t.expireAtMs ? fmtTime(t.expireAtMs) : '-',
       refreshExpireText: t.refreshExpireAtMs ? fmtTime(t.refreshExpireAtMs) : '-',
@@ -558,7 +558,7 @@ Page({
                 miniToken: p.token,
                 miniTokenCount: p.token.length,
                 miniMeta: { source: '小程序 HAR', tokenMask: p.tokenMask,
-                  mobile: p.mobile || '-', displayName: p.displayName || '-', userId: p.userId || '-',
+                  mobile: har.maskMobile(p.mobile) || '-', displayName: p.displayName || '-', userId: p.userId || '-',
                   count: p.candidateCount || 1, renewable: !!(p.refreshToken && p.deviceId) },
                 miniCandidates: p.candidates || []
               })
@@ -593,7 +593,7 @@ Page({
         expireAt: r.expireAt || 0, refreshExpireAt: r.refreshExpireAt || 0,
         candidates: r.candidates || [],
         meta: { source: '小程序 HAR', tokenMask: r.tokenMask,
-          mobile: r.mobile || '-', displayName: r.displayName || '-', userId: r.userId || '-',
+          mobile: har.maskMobile(r.mobile) || '-', displayName: r.displayName || '-', userId: r.userId || '-',
           count: r.candidateCount || 1, renewable: !!(r.refreshToken && r.deviceId) } }
     }
     // 保留服务端签发形态：bearer<token> 按 APP 凭据路径执行，裸 UUID 按小程序凭据路径执行

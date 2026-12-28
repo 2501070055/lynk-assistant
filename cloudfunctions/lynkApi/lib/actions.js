@@ -184,7 +184,7 @@ module.exports = function createActions(ctx) {
     getBatchMailInclude: function (oid) { return settings.getBatchMailInclude(oid) },
     setCredKeepAlive: function (oid, event) { return settings.setCredKeepAlive(oid, event) },
     getCredKeepAlive: function (oid) { return settings.getCredKeepAlive(oid) },
-    // 老版本小程序契约兼容（映射到保活开关，不发旧监听邮件）
+    // 老版本小程序契约兼容（定时保活已取消，不再写库或发旧监听邮件）
     setTokenCheck: function (oid, event) { return settings.setTokenCheck(oid, event) },
     getTokenCheck: function (oid) { return settings.getTokenCheck(oid) },
     checkTokenOnInvalid: function (oid) { return settings.checkTokenOnInvalid(oid) },

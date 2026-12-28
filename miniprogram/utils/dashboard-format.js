@@ -57,8 +57,12 @@ function buildStatusPatch(s) {
     if (kind === 'quarter') count = s.quarterSigned
     else if (kind === 'month') count = s.monthSigned
     else count = progress.taskCurrent(t.process, t.name, s.continueDays)
-    // 满一轮后从 1 重新开始（如连续签到 7 天到 8 天变 1/7）
-    const cyc = progress.cyclicProgress(progress.toCount(count, t.name), target)
+    // 月度/季度按周期内已签天数累计，满目标后封顶 100%，次月/下季度才清零重算；
+    // 连续签到仍按目标取模循环（满一轮从 1 重新开始，如 7 天后第 8 天变 1/7）
+    const num = progress.toCount(count, t.name)
+    const cyc = (kind === 'month' || kind === 'quarter')
+      ? progress.periodProgress(num, target)
+      : progress.cyclicProgress(num, target)
     if (cyc) {
       return {
         name: t.name,

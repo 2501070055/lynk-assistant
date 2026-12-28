@@ -14,7 +14,7 @@ const {
   ADMIN_MOBILE, DAY_MS, FREE_DAYS, CREDENTIAL_DELETE_GRACE_DAYS,
   AD_REWARD_DAYS, AD_DAILY_LIMIT, AD_COOLDOWN_MS
 } = require('./lib/constants.js')
-const { bjDateStr, buildCalendar, parseIsoDay, buildMonthView } = require('./lib/calendar.js')
+const { bjDateStr, bjDayEndTs, buildCalendar, parseIsoDay, buildMonthView } = require('./lib/calendar.js')
 const { sendMail, hasMailConfig, scheduleBatchMailText } = require('./lib/mail.js')
 const { ok, fail } = require('./lib/response.js')
 const log = require('./lib/logger.js').scope('main')
@@ -123,7 +123,8 @@ async function saveConfig(oid, cfg) {
     token: val(cfg.token, extracted.token),
     refreshToken: val(cfg.refreshToken, extracted.refreshToken),
     deviceId: val(cfg.deviceId, extracted.deviceId),
-    mobile: val(cfg.mobile, extracted.mobile),
+    // 优先保存明文手机号：老版本前端仍会把 HAR 里的手机号打码后上传，避免再把脱敏值写进配置
+    mobile: plainMobile(cfg.mobile) || plainMobile(extracted.mobile) || val(cfg.mobile, extracted.mobile),
     displayName: val(cfg.displayName, extracted.displayName),
     userId: val(cfg.userId, extracted.userId),
     expireAt: cfg.expireAt || extracted.expireAt || 0,
@@ -139,7 +140,7 @@ async function saveConfig(oid, cfg) {
   if (doc) await db.collection(C_CONFIG).doc(doc._id).update({ data: clean })
   else await db.collection(C_CONFIG).add({ data: Object.assign({ _openid: oid, createdAt: Date.now() }, clean) })
   // 重新导入凭据 / 短信登录成功：解除定时任务凭据熔断
-  try { await setState(oid, { credInvalid: false, credInvalidDetail: '', credInvalidAt: 0 }) }
+  try { await setState(oid, { credInvalid: false, credInvalidDetail: '', credInvalidAt: 0, credInvalidUntil: 0 }) }
   catch (e) { log.warn('[saveConfig clear credInvalid]', e && e.message) }
   // 同步手机号到授权文档：部分用户（尤其管理员免授权）auth 文档 mobile 为空，
   // 配置领克账号后回填，避免授权管理列表显示「未知用户」。不新建 auth 文档，避免影响授权状态。
@@ -168,10 +169,24 @@ async function updateCred(oid, cred) {
     await db.collection(C_CONFIG).doc(doc._id).update({ data: patch })
     // 自动续期换了新 token：解除定时任务凭据熔断（相同 token 回写不触发额外写库）
     if (doc.token !== patch.token || doc.refreshToken !== patch.refreshToken) {
-      try { await setState(oid, { credInvalid: false, credInvalidDetail: '', credInvalidAt: 0 }) }
+      try { await setState(oid, { credInvalid: false, credInvalidDetail: '', credInvalidAt: 0, credInvalidUntil: 0 }) }
       catch (e) { log.warn('[updateCred clear credInvalid]', e && e.message) }
     }
   }
+}
+
+// 入库前的手机号取值：只接受明文（不含 * 的打码值），拿不到明文返回空串
+function plainMobile(v) {
+  const s = String(v || '').trim()
+  return s && s.indexOf('*') < 0 ? s : ''
+}
+
+// 返回给前端的展示值：明文 138****8000；已是脱敏值（含 *）或空值原样返回
+function mobileMaskView(m) {
+  const s = String(m || '').trim()
+  if (!s) return ''
+  if (s.indexOf('*') >= 0) return s
+  return s.length >= 7 ? (s.slice(0, 3) + '****' + s.slice(-4)) : s
 }
 
 function maskConfig(cfg) {
@@ -181,7 +196,7 @@ function maskConfig(cfg) {
   return {
     configured: !!(cfg.smsVerified && (cfg.token || cfg.refreshToken)),
     displayName: cfg.displayName || '',
-    mobile: cfg.mobile || '',
+    mobile: mobileMaskView(cfg.mobile),
     token: tail(cfg.token, 4),
     refreshToken: tail(cfg.refreshToken, 4),
     deviceId: tail(cfg.deviceId, 4),
@@ -366,7 +381,7 @@ async function importLoginHar(oid, p) {
     token: token,
     refreshToken: refreshToken,
     deviceId: String(p.deviceId || '').trim(),
-    mobile: String(p.mobile || '').trim(),
+    mobile: plainMobile(p.mobile),
     displayName: String(p.displayName || '').trim(),
     userId: String(p.accountId || '').trim(),
     expireAt: toMs(p.expireAt),
@@ -421,7 +436,9 @@ async function prepareMiniProgramCredential(p) {
     return c && lynk.bareToken(typeof c === 'string' ? c : c.token) === raw
   }) || {}
   const source = String(p.source || '').trim() === 'miniprogram-har' ? 'miniprogram-har' : 'miniprogram-token'
-  const mobile = String(p.mobile || candMeta.mobile || info.mobile || '').trim()
+  // 优先明文手机号：上传参数 > HAR 候选 > 探测到的用户信息；旧版前端上传的打码值不采用
+  const mobile = plainMobile(p.mobile) || plainMobile(candMeta.mobile) || plainMobile(info.mobile) ||
+    String(info.mobile || candMeta.mobile || p.mobile || '').trim()
   const userId = String(p.userId || candMeta.userId || info.id || '').trim()
   const displayName = String(p.displayName || candMeta.displayName || info.displayName || '').trim() ||
     (mobile ? '小程序用户' + mobile.slice(-4) : '小程序用户')
@@ -507,12 +524,14 @@ async function queryStatus(oid) {
   if (!result.ok) {
     // token 失效且续期失败：落库失效标记，供配置页/控制台识别并提示重新登录
     if (result.code === 'TOKEN_INVALID') {
-      await setState(oid, { credInvalid: true, credInvalidDetail: result.msg || '', credInvalidAt: Date.now() })
+      const now = Date.now()
+      await setState(oid, { credInvalid: true, credInvalidDetail: result.msg || '',
+        credInvalidAt: now, credInvalidUntil: bjDayEndTs(now) })
     }
     return fail(result.msg || '状态查询失败', result.code || 'STATUS_FAIL')
   }
   // 查询成功：清除失效标记
-  await setState(oid, { credInvalid: false, credInvalidDetail: '', credInvalidAt: 0 })
+  await setState(oid, { credInvalid: false, credInvalidDetail: '', credInvalidAt: 0, credInvalidUntil: 0 })
   if (result.cred) await updateCred(oid, result.cred)
   // 今日签到补记 + 按「连续签到 N 天」倒推补录历史（兼容在领克APP内签到）
   if (result.signed) await recordSignDay(oid)
@@ -631,11 +650,10 @@ async function queryStatus(oid) {
 
 // ---------- 授权天数不足 3 天提醒（每天一次；未配邮箱时回传 mailError 供首页提示）----------
 
-// ---------- 登录凭据自动保活（通知页唯一开关 + tokenCheckTimer 定时）----------
-// refreshToken 仍有效时不做任何动作；到期前第 4 天窗口内调用 refreshToken 续期 30 天，
-// 并替换快过期的登录凭据；不发送到期提醒邮件。force=true 忽略「今日已检测」去重。
-
-// 定时：遍历开启保活的用户，固定北京时间凌晨 01:00 检测一次（用户仅能开/关）
+// ---------- 登录凭据自动保活已取消 ----------
+// 凭据续期统一由 lib/lynk/auth.js ensureToken 在任务/查询执行时被动完成，
+// 并写回 token / refreshToken / expireAt / refreshExpireAt；不再有独立定时保活任务。
+// tokenCheckTimer 仅保留每天 09:00 的授权不足 3 天提醒邮件。
 
 // =========================================================================
 // 定时清理：删除过期 / 被覆盖的登录凭据及其全部关联数据
@@ -832,7 +850,7 @@ const timer = createTimer({
   doPartnerClockin: doPartnerClockin, doComment: doComment,
   doAutoSupplement: doAutoSupplement, doCouponClaim: doCouponClaim
 })
-const { checkAuthLowNotice, checkTokenValid, cleanupStaleConfigs, sendScheduleBatchMail, timerTrigger } = timer
+const { checkAuthLowNotice, cleanupStaleConfigs, sendScheduleBatchMail, timerTrigger } = timer
 
 // 控制台聚合读取（./lib/dashboard.js）
 const dashboard = createDashboard({
@@ -855,8 +873,7 @@ const {
 // 设置类接口（公告/邮箱/定时配置/令牌监听等）
 const settings = createSettings({
   db: db, isAdmin: auth.isAdmin, getState: getState, setState: setState,
-  taskAuthGate: auth.taskAuthGate, getSchedulePayload: getSchedulePayload,
-  checkTokenValid: checkTokenValid
+  taskAuthGate: auth.taskAuthGate, getSchedulePayload: getSchedulePayload
 })
 
 // 电脑设备绑定与领克账号唯一约束（./lib/device-bind.js）

@@ -17,6 +17,7 @@ const MESSAGES = {
   [CODES.COUPON_FAIL]: '领券失败，请稍后重试',
   [CODES.SHARE_FAIL]: '文章分享失败，请稍后重试',
   [CODES.PARTNER_FAIL]: '领地伙伴打卡失败，请稍后重试',
+  [CODES.PARTNER_INACTIVE]: '领地伙伴打卡活动当前未开启',
   [CODES.COMMENT_FAIL]: '文章评论失败，请稍后重试',
   [CODES.SMS_FAIL]: '短信发送失败，请稍后重试',
   [CODES.LOGIN_FAIL]: '登录失败，请稍后重试',

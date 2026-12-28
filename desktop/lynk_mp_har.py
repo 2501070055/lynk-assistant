@@ -61,8 +61,7 @@ UA = (
 BEIJING_TZ = dt.timezone(dt.timedelta(hours=8))
 PAGE_ID = "ProxyPin"
 HAR_PAGE_TITLE = "ProxyPin Har Export"
-# 云开发 HTTP 网关 lynkApi 地址占位：请替换为你自己的环境地址，
-# 或运行时通过 --cloud-url / 环境变量 LYNK_CLOUD_HTTP_URL 指定。
+# 云开发 HTTP 网关 lynkApi 地址（需已在网关配置指向 lynkApi 云函数的路由）
 DEFAULT_CLOUD_HTTP_URL = (
     "https://your-cloud-env-id.ap-shanghai.app.tcloudbase.com/lynkApi"
 )

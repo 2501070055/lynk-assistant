@@ -19,7 +19,7 @@ module.exports = {
 
   // 开发者微信 openid 白名单：仅这些微信号可编辑首页公告（其他人只读）。
   // 公告文档的 devOpenids 字段优先；读取失败时用此常量兜底判断。
-  DEFAULT_DEV_OPENIDS: [],
+  DEFAULT_DEV_OPENIDS: [''],
 
   // 任务授权：
   // 管理员 = 领克登录凭证手机号为 ADMIN_MOBILE 的用户，无需授权。
@@ -29,9 +29,6 @@ module.exports = {
   DAY_MS: 86400000,
   FREE_DAYS: 7,
   CREDENTIAL_DELETE_GRACE_DAYS: 7, // 凭据过期后保留 7 天，过期满 7 天才清理
-  CRED_KEEPALIVE_DAYS: 4,          // 登录凭据保活：refreshToken 到期前第 4 天开始自动续期（顺延 30 天）
-  CRED_KEEPALIVE_HOUR: 1,          // 保活固定执行时间：北京时间凌晨 01:00（用户只有开/关权限）
-  CRED_KEEPALIVE_MINUTE: 0,
   PC_BIND_SOURCE: 'pc-bind-har',   // 电脑设备绑定落库的凭据来源标识（前端显示「电脑绑定（HAR）」）
   AD_REWARD_DAYS: 3,               // 每次看完广告 +3 天
   AD_DAILY_LIMIT: 5,               // 每天最多 5 次广告增加授权天数
@@ -79,14 +76,12 @@ module.exports = {
   PROBE_MINI_TIMEOUT_MS: 10000,   // 小程序凭据探测单个接口超时（原硬编码 10000）
   PROBE_BEARER_TIMEOUT_MS: 12000, // bearer 探测 / 用户信息补齐超时（原硬编码 12000）
   PROBE_HTTP_RETRY_MAX: 0,        // 探测 GET 关闭自动重试，避免失效凭据探测等待翻倍
-  CRED_INVALID_COOLDOWN_MS: 86400000, // 凭据熔断冷却：实测失效后跳过 24h，到期自动放行重试一次（防永久锁死）
-
   // 隐私同意记录存 lynk_settings 独立文档，doc id = pc_<openid>，按微信 OpenID 隔离
   PRIVACY_POLICY_VERSION: '2026-12-24',
   C_PRIVACY_PREFIX: 'pc_',
   // 涉及提交/保存敏感个人信息或发送邮件的动作：须已有云端同意记录，或本次请求携带有效同意参数补写
   PRIVACY_GATE_ACTIONS: {
     smsStart: 1, smsVerify: 1, smsLogin: 1, importLoginHar: 1, importMiniProgramToken: 1, importCredential: 1,
-    claimBindCode: 1, saveConfig: 1, saveMail: 1, sendTestMail: 1, setCredKeepAlive: 1
+    claimBindCode: 1, saveConfig: 1, saveMail: 1, sendTestMail: 1
   }
 }

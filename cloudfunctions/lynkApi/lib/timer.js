@@ -1,26 +1,24 @@
-// cloudfunctions/lynkApi/lib/timer.js — 定时任务触发、登录凭据保活与过期凭据清理
+// cloudfunctions/lynkApi/lib/timer.js — 定时任务触发、授权不足提醒与过期凭据清理
 // timerTrigger 按分钟槽位执行六类定时任务（签到/分享/打卡/评论/补签/领券），
-// 并负责到期前 4 天登录凭据保活、授权不足提醒、凭据过期宽限清理与合集汇总邮件。
+// 并负责授权不足提醒、凭据过期宽限清理与合集汇总邮件。
+// 登录凭据续期已统一由业务链路 ensureToken 被动续期完成，不再设独立定时保活。
 const {
   C_AUTH, C_CONFIG, C_SCHEDULE, C_STATE,
-  AD_REWARD_DAYS, AD_DAILY_LIMIT, DAY_MS, CRED_KEEPALIVE_DAYS,
-  CRED_KEEPALIVE_HOUR, CRED_KEEPALIVE_MINUTE,
+  AD_REWARD_DAYS, AD_DAILY_LIMIT,
   TIMER_BATCH_CONCURRENCY, TIMER_MAX_PER_RUN, TIMER_SCAN_LIMIT, SCHEDULE_PAGE_SIZE, SCHEDULE_MAX_PAGES,
-  TIMER_BUDGET_MS, CRED_INVALID_COOLDOWN_MS, CATCHUP_DELAY_MIN, CATCHUP_MAX_PER_RUN, CATCHUP_MAX_ATTEMPTS
+  TIMER_BUDGET_MS, CATCHUP_DELAY_MIN, CATCHUP_MAX_PER_RUN, CATCHUP_MAX_ATTEMPTS
 } = require('./constants.js')
-const { bjDateStr } = require('./calendar.js')
+const { bjDateStr, bjDayEndTs, credInvalidUntil, credInvalidActive } = require('./calendar.js')
 const { hasMailConfig, sendMail, scheduleBatchMailText } = require('./mail.js')
 const { ok, fail } = require('./response.js')
 
 const log = require('./logger.js').scope('timer')
 
 module.exports = function createTimer(ctx) {
-  const lynk = ctx.lynk
   const db = ctx.db
   const getState = ctx.getState
   const setState = ctx.setState
   const getConfigDoc = ctx.getConfigDoc
-  const updateCred = ctx.updateCred
   const deleteCaptchaFile = ctx.deleteCaptchaFile
   const credentialDeleteInfo = ctx.credentialDeleteInfo
   const authView = ctx.authView
@@ -41,12 +39,6 @@ async function sendScheduleBatchMail(oid, status, tasks) {
   const m = await sendMail(st, subject, scheduleBatchMailText(status, tasks, st.batchMailInclude))
   await setState(oid, { lastBatchMailAt: Date.now(), notifyEmailUsed: m.to })
   return m
-}
-
-// 到期前 3 天发邮件提醒已取消，改由通知页「登录凭据自动保活」在到期前第 4 天自动续期。
-// 保留函数签名供旧调用兼容，不再发送任何到期提醒邮件。
-async function checkTokenExpiry() {
-  return { skipped: true, reason: '到期提醒邮件已取消，改由登录凭据保活自动续期' }
 }
 
 async function checkAuthLowNotice(oid, pre) {
@@ -89,89 +81,6 @@ async function checkAuthLowNotice(oid, pre) {
   const m = await sendMail(st, subject, body)
   await setState(oid, { lastAuthLowNoticeDay: today, lastAuthLowNoticeAt: Date.now() })
   return Object.assign({ low: true, remainingDays: v.remainingDays, mailConfigured: true, sent: true, to: m.to }, credBits)
-}
-
-// 登录凭据自动保活：每天只读取小程序留取的登录凭据过期时间（refreshExpireAt）
-// 做本地判断，不主动访问领克接口；仅当进入到期前第 4 天窗口时，
-// 才调用领克刷新接口续期一次，使有效期顺延 30 天并替换快过期的登录凭据；不发邮件提醒。
-// force=true 跳过窗口判断立即尝试续期。
-async function checkTokenValid(oid, force) {
-  const cfg = await getConfigDoc(oid)
-  if (!cfg || !(cfg.refreshToken || cfg.token)) return { skipped: true, reason: '尚未配置领克账号' }
-  const st = await getState(oid) || {}
-  const exp = Number(cfg.refreshExpireAt)
-  const now = Date.now()
-  const expired = now >= exp
-  const expireInDays = expired ? 0 : Math.max(1, Math.ceil((exp - now) / DAY_MS))
-  if (!force) {
-    if (expired) {
-      return { skipped: true, reason: '小程序登录凭据已过期，请重新登录或绑定电脑凭据', expired: true, expireAt: exp }
-    }
-    if (expireInDays > CRED_KEEPALIVE_DAYS) {
-      return { skipped: true,
-        reason: '读取小程序凭据到期时间：距到期 ' + expireInDays + ' 天，未进入到期前 ' + CRED_KEEPALIVE_DAYS + ' 天保活窗口（未访问领克接口）',
-        remainDays: expireInDays, valid: true, expireAt: exp }
-    }
-  }
-  const today = bjDateStr()
-  if (!force && st.lastTokenCheckDay === today) {
-    return { skipped: true, reason: '今日已检测过', valid: st.lastTokenCheckValid == null ? null : !!st.lastTokenCheckValid }
-  }
-  let valid = false, detail = '', renewed = false
-  try {
-    // 仅在进入续期窗口后才访问领克刷新接口并回写，refreshExpireAt 顺延 30 天
-    const rr = await lynk.refreshToken(cfg.refreshToken, cfg.deviceId)
-    if (rr && rr.ok && rr.token) {
-      valid = true
-      renewed = true
-      await updateCred(oid, { token: rr.token, refreshToken: rr.refreshToken,
-        expireAt: rr.expireAt, refreshExpireAt: rr.refreshExpireAt })
-      detail = '登录凭据保活成功：refreshToken 有效期已顺延 30 天，已替换快过期的登录凭据'
-    } else {
-      valid = false
-      detail = ((rr && rr.raw && (rr.raw.message || rr.raw.code)) || '刷新令牌已失效')
-    }
-  } catch (e) {
-    valid = false
-    detail = (e && e.message) || '续期过程出现异常'
-  }
-  await setState(oid, {
-    lastTokenCheckAt: Date.now(),
-    lastTokenCheckDay: today,
-    lastTokenCheckValid: valid,
-    lastTokenCheckDetail: detail,
-    lastCredKeepAliveAt: renewed ? Date.now() : (st.lastCredKeepAliveAt || 0),
-    lastCredKeepAliveDetail: renewed ? detail : (st.lastCredKeepAliveDetail || '')
-  })
-  return { valid: valid, renewed: renewed, detail: detail, expireAt: exp }
-}
-
-async function runTokenCheckForAll() {
-  const results = []
-  try {
-    const all = await fetchAll(C_STATE)
-    const bj = new Date(Date.now() + 8 * 3600000)
-    const hh = bj.getUTCHours(), mm = bj.getUTCMinutes()
-    const seen = {}
-    for (const st of (all.data || [])) {
-      const oid = st._openid
-      // 通知页「登录凭据自动保活」开关；兼容旧 tokenCheckEnabled 字段，不再依赖邮箱配置
-      const keepAliveOn = st.credKeepAliveEnabled === undefined ? !!st.tokenCheckEnabled : !!st.credKeepAliveEnabled
-      if (!oid || seen[oid] || !keepAliveOn) continue
-      seen[oid] = true
-      // 执行时间固定为北京时间凌晨 01:00，用户只有开/关权限，忽略老状态里曾自定义的时间。
-      const h = CRED_KEEPALIVE_HOUR
-      const m = CRED_KEEPALIVE_MINUTE
-      // tokenCheckTimer 每 10 分钟触发（mm ∈ {0,10,...,50}）。
-      // 按「十分钟桶」匹配：01:00 落在 :00 桶，01:00~01:09 内触发均命中，并按天去重。
-      const bucket = Math.floor(mm / 10) * 10
-      if (hh !== h || Math.floor(m / 10) * 10 !== bucket) continue
-      if (st.lastTokenCheckDay === bjDateStr()) continue
-      try { results.push({ openid: oid, type: 'tokenCheck', result: await checkTokenValid(oid, false) }) }
-      catch (e) { results.push({ openid: oid, type: 'tokenCheck', error: e.message }) }
-    }
-  } catch (e) { results.push({ type: 'tokenCheck', error: e.message }) }
-  return results
 }
 
 // 分页读取整张集合：云数据库单次 get 上限 1000，旧版 limit(1000) 在成员 >1000 时会漏掉后面的人。
@@ -227,14 +136,8 @@ async function loadConfigCache() {
   }
 }
 
-// 到期前 3 天发邮件提醒已取消，改由通知页「登录凭据自动保活」在到期前第 4 天自动续期。
-// 保留空实现供旧调用兼容，不再扫描配置集合也不发邮件。
-async function runExpiryNotices() {
-  return []
-}
-
 // 授权不足 3 天提醒：每天北京时间 09:00 这一轮跑一次，每用户最多一封（未配邮箱静默，首页会提示）
-// 同样由 tokenCheckTimer 独立触发
+// 由 tokenCheckTimer 独立触发
 async function runAuthLowNotices() {
   const out = []
   const bjLow = new Date(Date.now() + 8 * 3600000)
@@ -401,9 +304,9 @@ async function safeRun(fn, oid, failText) {
 }
 
 const TASK_RUNNERS = {
-  share: function (oid) { return safeRun(function () { return doShare(oid) }, oid) },
-  partner: function (oid) { return safeRun(function () { return doPartnerClockin(oid) }, oid) },
-  comment: function (oid) { return safeRun(function () { return doComment(oid) }, oid) },
+  share: function (oid) { return safeRun(function () { return doShare(oid) }, oid, '文章分享失败') },
+  partner: function (oid) { return safeRun(function () { return doPartnerClockin(oid) }, oid, '领地伙伴打卡失败') },
+  comment: function (oid) { return safeRun(function () { return doComment(oid) }, oid, '文章评论失败') },
   supplement: function (oid) { return safeRun(function () { return doAutoSupplement(oid) }, oid, '自动补签失败') },
   coupon: function (oid) { return safeRun(function () { return doCouponClaim(oid, true) }, oid, '领券失败') }
 }
@@ -423,11 +326,9 @@ async function timerTrigger(triggerName) {
     catch (e) { results.push({ type: 'cleanup', error: e.message }) }
     return results
   }
-  // 令牌检查定时器：独立承担登录凭据保活（到期前 4 天续期）+ 授权不足提醒，
+  // 令牌检查定时器：仅承担授权不足 3 天提醒（每天 09:00 一轮），
   // 与 dailyTaskTimer 的签到等任务分开，避免全员遍历挤占定时任务的 60s
   if (triggerName === 'tokenCheckTimer') {
-    try { results.push.apply(results, await runTokenCheckForAll()) }
-    catch (e) { results.push({ type: 'tokenCheck', error: e.message }) }
     try { results.push.apply(results, await runAuthLowNotices()) }
     catch (e) { results.push({ type: 'authLow', error: e.message }) }
     return results
@@ -465,19 +366,20 @@ async function timerTrigger(triggerName) {
         log.warn('[timer] mark auto done failed', oid, field, e && e.message)
       }
     }
-    // 凭据实测失效熔断：写 credInvalid 标记，预筛阶段跳过后续轮次，
-    // 直到续期成功 / 重新导入凭据清除，或冷却到期后自动放行重试一次
+    // 凭据实测失效熔断：写 credInvalid 标记，熔断到当日北京时间 24:00（次日 00:00 自动放行），
+    // 预筛阶段跳过当日后续轮次；续期成功 / 重新导入凭据也会立即清除
     const markCredInvalid = async function (oid, rr) {
       const detail = (rr && (rr.error || rr.msg || rr.detail)) ||
         (rr && rr.sign && rr.sign.error) || (rr && rr.status && rr.status.error) ||
         '定时任务检测到领克凭据失效'
       const text = String(detail).slice(0, 200)
+      const now = Date.now()
       try {
-        await setState(oid, { credInvalid: true, credInvalidAt: Date.now(),
-          credInvalidDetail: text, credInvalidSource: 'timer' })
+        await setState(oid, { credInvalid: true, credInvalidAt: now,
+          credInvalidUntil: bjDayEndTs(now), credInvalidDetail: text, credInvalidSource: 'timer' })
       } catch (e) { log.warn('[timer] mark credInvalid failed', oid, e && e.message) }
       results.push({ openid: oid, type: 'credInvalid', skip: true,
-        reason: '定时任务检测到领克凭据失效，已熔断跳过后续轮次', detail: text.slice(0, 120) })
+        reason: '定时任务检测到领克凭据失效，已熔断至今日 24:00', detail: text.slice(0, 120) })
     }
     // 把当天某任务的执行结果累加进 state（按天隔离）
     const recordBatchResult = async function (oid, key, payload) {
@@ -488,7 +390,8 @@ async function timerTrigger(triggerName) {
       b.results[key] = payload
       await setState(oid, { batchTaskResults: b })
     }
-    // 所有已开启任务都有结果且未发送时，发一封汇总邮件（每轮都检查，支持错峰补发）
+    // 所有已开启任务都已出结果（成功/失败/跳过），或已不可能再执行（补跑次数用尽 / 凭据熔断至次日）时，
+    // 发一封汇总邮件（每轮都检查，支持错峰补发）；失败与补跑失败同样照常发信，并写明未执行原因。
     const maybeSendBatch = async function (oid, job) {
       const cur = await getState(oid) || {}
       const b = (cur.batchTaskResults && cur.batchTaskResults.day === today) ? cur.batchTaskResults : null
@@ -500,14 +403,42 @@ async function timerTrigger(triggerName) {
       if (job.commentEnabled) need.push('comment')
       if (job.supplementEnabled) need.push('supplement')
       if (job.couponEnabled) need.push('coupon')
-      const map = b.results || {}
-      if (!(need.length > 0 && need.every(function (k) { return !!map[k] }))) return
+      b.results = b.results || {}
+      const map = b.results
+      const credCooling = credInvalidActive(cur)
+      const tried = cur.catchupDay === today ? Number(cur.catchupCount || 0) : 0
+      // 判断某个已开启任务当天是否已终结，不再可能产出执行结果
+      const settled = need.every(function (k) {
+        if (map[k]) return true
+        const spec = TASK_SPECS.find(function (s) { return s.key === k })
+        if (!spec) return false
+        if (cur[spec.mark] === today) return true
+        if (spec.skipDay && cur[spec.skipDay] === today) return true
+        const p = planOf(job, spec)
+        // 计划时间尚未过去补跑延迟窗口，后续轮次仍可能执行（即使今日补跑额度已用尽，
+        // 也不能提前把还没到点的任务判为终结）
+        if (p.minuteOfDay > minutesNow - CATCHUP_DELAY_MIN) return false
+        if (tried >= CATCHUP_MAX_ATTEMPTS) return true
+        if (credCooling) return true
+        return false
+      })
+      if (!(need.length > 0 && settled)) return
+      // 为未执行任务补齐原因占位，避免邮件里凭空少一项
+      let filledMissing = false
+      for (const k of need) {
+        if (map[k]) continue
+        const reason = credCooling
+          ? ('登录凭据失效熔断，今日未执行' + (cur.credInvalidDetail ? '（' + String(cur.credInvalidDetail).slice(0, 80) + '）' : ''))
+          : '计划时间已过且补跑次数已用尽，今日未执行'
+        map[k] = { ok: false, error: reason, code: credCooling ? 'CRED_INVALID' : 'CATCHUP_EXHAUSTED' }
+        filledMissing = true
+      }
       b.sent = true // 先标记，避免并发重复发送
       await setState(oid, { batchTaskResults: b })
       try {
         const signRes = map.sign || {}
         const m = await sendScheduleBatchMail(oid, signRes.status || null, map)
-        results.push({ openid: oid, type: 'batchMail', sent: true, messageId: m.messageId })
+        results.push({ openid: oid, type: 'batchMail', sent: true, messageId: m.messageId, filledMissing: filledMissing })
       } catch (e) {
         results.push({ openid: oid, type: 'batchMail', error: (e && e.message) || '汇总邮件发送失败' })
       }
@@ -523,6 +454,8 @@ async function timerTrigger(triggerName) {
         ok: function (rr) { return !!(rr && rr.ok) } },
       { key: 'partner', enabled: 'partnerEnabled', hour: 'partnerHour', minute: 'partnerMinute', defaultHour: 10,
         mark: 'lastAutoPartnerDay', run: runPartnerForUser,
+        // 官方活动未开启不是故障：写当日跳过标记，不再进补跑队列、不消耗补跑次数
+        skipDay: 'partnerInactiveDay', skipCodes: { PARTNER_INACTIVE: 1 },
         ok: function (rr) { return !!(rr && rr.ok) } },
       { key: 'comment', enabled: 'commentEnabled', hour: 'commentHour', minute: 'commentMinute', defaultHour: 11,
         mark: 'lastAutoCommentDay', run: runCommentForUser,
@@ -541,6 +474,7 @@ async function timerTrigger(triggerName) {
     }
     const hitSpec = function (job, st, spec) {
       if (!job[spec.enabled]) return false
+      if (spec.skipDay && st[spec.skipDay] === today) return false
       const p = planOf(job, spec)
       return hh === p.h && Math.floor(p.m / 10) * 10 === bucket && st[spec.mark] !== today
     }
@@ -551,6 +485,7 @@ async function timerTrigger(triggerName) {
     const catchupSpec = function (job, st, spec) {
       if (!job[spec.enabled]) return false
       if (st[spec.mark] === today) return false
+      if (spec.skipDay && st[spec.skipDay] === today) return false
       const p = planOf(job, spec)
       if (p.minuteOfDay > minutesNow - CATCHUP_DELAY_MIN) return false
       const tried = st.catchupDay === today ? Number(st.catchupCount || 0) : 0
@@ -585,11 +520,11 @@ async function timerTrigger(triggerName) {
         }
       } catch (e) { results.push({ openid: oid, type: 'auth', error: e.message }); continue }
       const st = (stateMap && stateMap[oid]) ? stateMap[oid] : (await getState(oid) || {})
-      // 凭据熔断：实测失效后冷却期内直接跳过，不再白跑探测 + 两次 refresh 失败
-      const coolUntil = Number(st.credInvalidAt || 0) + CRED_INVALID_COOLDOWN_MS
-      if (st.credInvalid === true && Date.now() < coolUntil) {
+      // 凭据熔断：实测失效后熔断至当日北京时间 24:00，次日 00:00 自动放行重试一次
+      const coolUntil = credInvalidUntil(st)
+      if (credInvalidActive(st)) {
         results.push({ openid: oid, type: 'credInvalid', skip: true,
-          reason: '领克凭据已实测失效，熔断跳过', coolUntil: coolUntil })
+          reason: '领克凭据已实测失效，熔断跳过（至今日 24:00）', coolUntil: coolUntil })
         continue
       }
       const tasks = TASK_SPECS.filter(function (spec) { return hitSpec(job, st, spec) })
@@ -631,8 +566,12 @@ async function timerTrigger(triggerName) {
     // 单个成员的任务仍按顺序执行，避免同一成员的 state 被并发覆盖
     const runOne = async function (item) {
       const oid = item.oid, batchOn = !!item.st.notifyOnScheduleBatch
-      if (item.catchup) {
-        // 补跑尝试即计数，避免持续业务失败的任务每轮都占槽
+      // 补跑次数只在本轮确有任务实际执行时计一次；活动未开启等「当日跳过」不计入，
+      // 避免领地伙伴官方关闭活动耗光当天补跑额度，连累评论/领券等其他任务。
+      let catchupCounted = false
+      const countCatchupOnce = async function () {
+        if (!item.catchup || catchupCounted) return
+        catchupCounted = true
         const tried = item.st.catchupDay === today ? Number(item.st.catchupCount || 0) : 0
         await setState(oid, { catchupDay: today, catchupCount: tried + 1 })
       }
@@ -642,6 +581,7 @@ async function timerTrigger(triggerName) {
           // 不再调用领克发评论接口；同时补齐 lastAutoCommentDay 与合集邮件结果
           if (spec.key === 'comment' &&
               (item.st.lastCommentPostedDay === today || item.st.lastCommentSuccessDay === today)) {
+            await countCatchupOnce()
             await markAutoDone(oid, spec.mark, true)
             const skipped = { ok: true, already: true, code: 'OK', detail: '当日已成功评论（本地去重），跳过' }
             results.push({ openid: oid, type: 'comment', catchup: !!item.catchup, result: skipped })
@@ -649,15 +589,34 @@ async function timerTrigger(triggerName) {
             continue
           }
           const rr = await spec.run(oid)
+          // 官方活动未开启等非故障跳过：写当日跳过标记，后续轮次与补跑都不再执行、不消耗补跑次数
+          if (spec.skipCodes && rr && spec.skipCodes[rr.code]) {
+            const patch = {}
+            patch[spec.skipDay] = today
+            await setState(oid, patch)
+            const reason = rr.error || rr.msg || '活动未开启，跳过'
+            const skipped = {
+              ok: true, skipped: true, code: rr.code, error: reason,
+              data: { skipped: true, msg: reason, code: rr.code }
+            }
+            results.push({ openid: oid, type: spec.key, catchup: !!item.catchup, skipped: true, result: skipped })
+            if (batchOn) await recordBatchResult(oid, spec.key, skipped)
+            continue
+          }
           // 凭据实测失效：立即熔断并结束该成员本轮剩余任务，不占并发槽和预算
           if (isCredInvalidResult(rr)) {
+            if (batchOn) await recordBatchResult(oid, spec.key, rr)
             await markCredInvalid(oid, rr)
             return
           }
+          await countCatchupOnce()
           await markAutoDone(oid, spec.mark, spec.ok(rr))
           results.push({ openid: oid, type: spec.key, catchup: !!item.catchup, result: rr })
           if (batchOn) await recordBatchResult(oid, spec.key, rr)
-        } catch (e) { results.push({ openid: oid, type: spec.key, catchup: !!item.catchup, error: e.message }) }
+        } catch (e) {
+          if (batchOn) await recordBatchResult(oid, spec.key, { ok: false, error: e.message })
+          results.push({ openid: oid, type: spec.key, catchup: !!item.catchup, error: e.message })
+        }
       }
       // 合集监听：检查是否所有已开启任务都跑完，跑完则发一封汇总邮件
       if (batchOn) await maybeSendBatch(oid, item.job)
@@ -684,5 +643,5 @@ async function timerTrigger(triggerName) {
   return results
 }
 
-  return { sendScheduleBatchMail, checkTokenExpiry, checkAuthLowNotice, checkTokenValid, runTokenCheckForAll, runExpiryNotices, runAuthLowNotices, cleanupStaleConfigs, runTasksForUser, runShareForUser, runPartnerForUser, runCommentForUser, runSupplementForUser, runCouponForUser, timerTrigger }
+  return { sendScheduleBatchMail, checkAuthLowNotice, runAuthLowNotices, cleanupStaleConfigs, runTasksForUser, runShareForUser, runPartnerForUser, runCommentForUser, runSupplementForUser, runCouponForUser, timerTrigger }
 }

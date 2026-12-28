@@ -96,7 +96,7 @@ const PARTNER_REFERER = 'https://h5.lynkco.com/lynkco3-cordova/index.html'
 const EP_COMMENT_CREATE = '/app/explore/home-page/comment/create'   // 发表评论 POST
 const COMMENT_JUMP_URL = 'pages/exploration/article/index.js?pageCode=LYNKCO_APP_1019&id={id}'
 
-// ===== 新版参考仓库（your-github-username/lynk-assistant）接口与小程序登录凭据兼容常量 =====
+// ===== 新版参考仓库（2501070055/lynkco-assistant）接口与小程序登录凭据兼容常量 =====
 // 小程序登录凭据为裸 UUID token：H5 通道默认裸 token，partner 通道 bearer 失败回退裸 token；
 // 能量体/券数量查询同时兼容 APP（/app/setUp/all/count，裸 token）与小程序（/wx-miniprogram/...，bearer）两个路径。
 const EP_USER_COUNT = '/app/setUp/all/count'

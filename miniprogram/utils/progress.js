@@ -110,7 +110,7 @@ function toCount(process, name) {
   return num ? Number(num[1]) : 0
 }
 
-// 循环进度：满一轮后从 1 重新开始。
+// 循环进度：满一轮后从 1 重新开始（仅用于连续签到这类可重复领奖的任务）。
 // 连续签到7天：第7天→7/7(100%)，第8天→1/7(14%)，第14天→7/7(100%)。
 function cyclicProgress(count, target) {
   if (!(target > 0)) return null
@@ -124,9 +124,23 @@ function cyclicProgress(count, target) {
   }
 }
 
-// 判断任务的循环维度：
-//  - quarter：本季度签到 N 天 → 按自然季度已签天数循环（季度切换归零）
-//  - month  ：本月度签到 N 天 → 按自然月已签天数循环（月份切换归零）
+// 自然周期进度：按自然月 / 自然季度内已签天数累计，达到目标后封顶保持 100%，
+// 不按目标取模回绕；分子由云端按周期统计，跨月 / 跨季度时自然归零重算。
+// 本月度签到25天：第25天→25/25(100%)，第26~31天仍 25/25(100%)，次月1日重新从 0 起算。
+function periodProgress(count, target) {
+  if (!(target > 0)) return null
+  const i = Math.max(0, Math.floor(Number(count) || 0))
+  const cur = Math.min(i, target)
+  return {
+    current: cur,
+    percent: Math.min(100, Math.max(0, Math.round(cur / target * 100))),
+    done: i >= target
+  }
+}
+
+// 判断任务的进度维度：
+//  - quarter：本季度签到 N 天 → 按自然季度已签天数累计，满 N 天保持 100%（季度切换清零重算）
+//  - month  ：本月度签到 N 天 → 按自然月已签天数累计，满 N 天保持 100%（月份切换清零重算）
 //  - cycle  ：连续签到 N 天（含 7/365）→ 按累计连续天数对 N 取模循环
 function taskCycleKind(name) {
   const n = String(name || '')
@@ -141,5 +155,6 @@ module.exports = {
   parseProgress: parseProgress,
   toCount: toCount,
   cyclicProgress: cyclicProgress,
+  periodProgress: periodProgress,
   taskCycleKind: taskCycleKind
 }

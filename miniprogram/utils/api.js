@@ -134,9 +134,6 @@ module.exports = {
   getNotifyOnScheduleBatch: function () { return call('getNotifyOnScheduleBatch', {}) },
   setBatchMailInclude: function (include) { return call('setBatchMailInclude', { include: include }) },
   getBatchMailInclude: function () { return call('getBatchMailInclude', {}) },
-  // 登录凭据自动保活（通知页唯一开关：到期前第 4 天自动续期 30 天并替换快过期凭据）
-  setCredKeepAlive: function (cfg) { return call('setCredKeepAlive', cfg || {}) },
-  getCredKeepAlive: function () { return call('getCredKeepAlive', {}) },
   // 兼容旧接口
   saveEmail: function (email) { return call('saveEmail', { email: email }) },
   getEmail: function () { return call('getEmail', {}) },

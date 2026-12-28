@@ -47,7 +47,7 @@
         <button class="btn btn-primary" bindtap="save" disabled="{{saving}}">{{saving ? '保存中' : '保存邮箱配置'}}</button>
         <button class="btn btn-default" bindtap="testMail" disabled="{{!mailConfigured}}">发送测试邮件</button>
       </view>
-      <view class="hint">已取消 TOKEN 到期前 3 天邮件提醒；改由本页「登录凭据自动保活」每日凌晨 01:00 检查，在到期前第 4 天自动续期 30 天。</view>
+      <view class="hint">已取消 TOKEN 到期前 3 天邮件提醒；执行每日任务或查询状态时会自动续期并同步登录凭据有效期。</view>
     </view>
 
     <!-- 定时任务合集监听：4 个定时任务不单独发邮件，统一汇总成一封 -->
@@ -132,21 +132,5 @@
       </view>
     </view>
 
-    <!-- 登录凭据自动保活：唯一开关，固定凌晨 01:00，不依赖邮箱 -->
-    <view class="card">
-      <view class="row-between ant-card-head">
-        <view class="ant-card-head-title">
-          <view class="card-title">登录凭据自动保活</view>
-          <view class="card-sub">固定每日凌晨 01:00 检查；refreshToken 有效期间不做任何操作，到期前第 4 天自动续期 30 天并替换快过期凭据</view>
-        </view>
-        <view class="ui-switch-hit" bindtap="toggleKeepAlive" role="switch" aria-checked="{{keepAliveEnabled}}"><view class="ui-switch {{keepAliveEnabled ? 'on' : ''}} {{keepAliveSaving ? 'ui-switch-disabled' : ''}}"><view class="ui-switch-knob"></view></view></view>
-      </view>
-      <view class="token-check-time">
-        <text class="token-check-time-label">执行时间</text>
-        <view class="token-check-time-value">01:00（固定）</view>
-      </view>
-      <view class="hint">仅可选择开启或关闭；未进入到期前 4 天窗口时什么都不做，不发邮件提醒。</view>
-      <view wx:if="{{lastKeepAliveText}}" class="hint">最近保活：{{lastKeepAliveText}}</view>
-    </view>
   </block>
 </view>

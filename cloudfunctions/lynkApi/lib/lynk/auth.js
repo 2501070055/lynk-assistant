@@ -267,6 +267,8 @@ async function ensureToken(cred) {
       cur.token = rr.token
       if (rr.refreshToken) cur.refreshToken = rr.refreshToken
       if (rr.expireAt) cur.expireAt = rr.expireAt
+      // 被动续期同步写回服务端新签的 refreshExpireAt，与服务端真实有效期保持一致；
+      // 已取消独立的定时保活 checkTokenValid，凭据续期统一由业务链路完成。
       if (rr.refreshExpireAt) cur.refreshExpireAt = rr.refreshExpireAt
       const style = C.tokenStyleOf(rr.token)
       return { token: rr.token, cred: cur, refreshed: true, style: style, mini: style === 'bare' }
@@ -293,6 +295,7 @@ async function ensureToken(cred) {
     const newCred = Object.assign({}, cur, { token: rr.token })
     if (rr.refreshToken) newCred.refreshToken = rr.refreshToken
     if (rr.expireAt) newCred.expireAt = rr.expireAt
+    // 同步写回服务端新签的 refreshExpireAt，与服务端真实有效期保持一致
     if (rr.refreshExpireAt) newCred.refreshExpireAt = rr.refreshExpireAt
     // 续期后可能改变签发形态（如小程序 refresh 签发 bearer），重新确认再分派
     const pr2 = await probeToken(rr.token)
