@@ -21,6 +21,17 @@
   </view>
 
   <block wx:if="{{logged}}">
+    <!-- 电脑软件同步绑定：优先级最高，置于账号页最上方 -->
+    <view class="card">
+      <view class="row-between">
+        <view>
+          <view class="card-title">电脑软件同步绑定</view>
+          <view class="card-sub">输入电脑软件生成的绑定码，按当前微信身份接收凭据</view>
+        </view>
+        <button class="btn btn-default" bindtap="goBind">去绑定</button>
+      </view>
+    </view>
+
     <!-- token 失效提醒：与控制台同源（queryStatus 落库的 credInvalid 标记） -->
     <view wx:if="{{configured && credInvalid}}" class="ant-alert ant-alert-error config-tip">
       领克账号已失效（自动续期失败），每日任务与定时任务无法执行，请重新登录或导入最新凭据。
@@ -163,17 +174,6 @@
         <button class="btn btn-primary btn-block" style="margin-top:24rpx" bindtap="importHar" disabled="{{harImporting || !harPreview.valid}}">{{harImporting ? '覆盖中…' : '手动覆盖现有凭据'}}</button>
       </view>
     </block>
-
-    <!-- 电脑软件同步绑定入口（低频，置于登录方式之后） -->
-    <view class="card">
-      <view class="row-between">
-        <view>
-          <view class="card-title">电脑软件同步绑定</view>
-          <view class="card-sub">输入电脑软件生成的绑定码，按当前微信身份接收凭据</view>
-        </view>
-        <button class="btn btn-default" bindtap="goBind">去绑定</button>
-      </view>
-    </view>
 
     <view class="card">
       <button class="btn btn-default btn-block" bindtap="goConsole" disabled="{{!configured}}">去控制台</button>

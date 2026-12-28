@@ -42,6 +42,37 @@
       </view>
     </block>
     <block wx:else>
+    <!-- 公告：优先级高，置于所有卡片最上方（默认折叠） -->
+    <view class="card offset-r notice-card">
+      <view class="card-fold-head" bindtap="toggleNoticeFold" role="button" aria-expanded="{{noticeExpanded}}">
+        <view class="card-fold-main">
+          <view class="card-title">公告</view>
+          <view class="card-sub">{{notice.content ? '有最新公告，点击展开查看' : '暂无公告'}}</view>
+        </view>
+        <view class="fold-state">
+          <text class="fold-text">{{noticeExpanded ? '收起' : '展开'}}</text>
+          <view class="fold-arrow {{noticeExpanded ? 'open' : ''}}"></view>
+        </view>
+      </view>
+      <view wx:if="{{noticeExpanded}}" class="fold-body">
+        <view class="row-between" wx:if="{{notice.canEdit && !noticeEditing}}">
+          <text></text>
+          <text class="ant-link" bindtap="editNotice">编辑</text>
+        </view>
+        <block wx:if="{{noticeEditing}}">
+          <textarea class="input textarea notice-editor" placeholder="输入公告内容（最多 2000 字）" maxlength="2000" value="{{noticeDraft}}" bindinput="onNoticeInput" auto-height />
+          <view class="btn-row" style="margin-top:20rpx">
+            <button class="btn btn-primary" bindtap="saveNotice">保存</button>
+            <button class="btn btn-default" bindtap="cancelNotice">取消</button>
+          </view>
+        </block>
+        <block wx:else>
+          <view wx:if="{{notice.content}}" class="notice-content">{{notice.content}}</view>
+          <view wx:else class="notice-content notice-empty">暂无公告</view>
+        </block>
+      </view>
+    </view>
+
     <!-- 待处理提醒合并：折叠态只显示最紧急一条，展开显示全部 -->
     <view wx:if="{{authLow || (configured && credentialExpired) || !configured}}" class="card pending-card">
       <view class="pending-head" bindtap="togglePending" role="button" aria-expanded="{{pendingExpanded}}">
@@ -199,37 +230,6 @@
         </view>
         <view wx:if="{{scheduleTasksExpanded}}" class="fold-body">
         <schedule-panel id="schedulePanel" items="{{scheduleItems}}" bind:toggle="onScheduleToggle" bind:timechange="onScheduleTimeChange" />
-        </view>
-      </view>
-
-      <!-- 公告：默认折叠，置于主操作之后 -->
-      <view class="card offset-r notice-card">
-        <view class="card-fold-head" bindtap="toggleNoticeFold" role="button" aria-expanded="{{noticeExpanded}}">
-          <view class="card-fold-main">
-            <view class="card-title">公告</view>
-            <view class="card-sub">{{notice.content ? '有最新公告，点击展开查看' : '暂无公告'}}</view>
-          </view>
-          <view class="fold-state">
-            <text class="fold-text">{{noticeExpanded ? '收起' : '展开'}}</text>
-            <view class="fold-arrow {{noticeExpanded ? 'open' : ''}}"></view>
-          </view>
-        </view>
-        <view wx:if="{{noticeExpanded}}" class="fold-body">
-          <view class="row-between" wx:if="{{notice.canEdit && !noticeEditing}}">
-            <text></text>
-            <text class="ant-link" bindtap="editNotice">编辑</text>
-          </view>
-          <block wx:if="{{noticeEditing}}">
-            <textarea class="input textarea notice-editor" placeholder="输入公告内容（最多 2000 字）" maxlength="2000" value="{{noticeDraft}}" bindinput="onNoticeInput" auto-height />
-            <view class="btn-row" style="margin-top:20rpx">
-              <button class="btn btn-primary" bindtap="saveNotice">保存</button>
-              <button class="btn btn-default" bindtap="cancelNotice">取消</button>
-            </view>
-          </block>
-          <block wx:else>
-            <view wx:if="{{notice.content}}" class="notice-content">{{notice.content}}</view>
-            <view wx:else class="notice-content notice-empty">暂无公告</view>
-          </block>
         </view>
       </view>
     </block>
