@@ -1,7 +1,7 @@
 // cloudfunctions/lynkApi/lib/auth.js — 任务授权：免费试用、广告续期、申请审批与管理员授权管理
 // 依赖常量直接引入；db / 配置读取 / 凭据过期信息由云函数入口注入。
 const {
-  C_AUTH, C_AUTH_LOG, C_CONFIG, C_SETTINGS, C_STATE,
+  C_AUTH, C_AUTH_LOG, C_CONFIG, C_SCHEDULE, C_SETTINGS, C_STATE,
   DEFAULT_DEV_OPENIDS, ADMIN_MOBILE, DAY_MS, FREE_DAYS,
   AD_REWARD_DAYS, AD_DAILY_LIMIT, AD_COOLDOWN_MS
 } = require('./constants.js')
@@ -319,6 +319,108 @@ async function adminCredentialStats(oid) {
   return ok({ total: valid + invalid, valid: valid, invalid: invalid })
 }
 
+// 管理员实时看板：凭据有效人员的今日定时任务完成情况 + 合集邮件发送情况。
+// 每次调用直读数据库、不做缓存；只返回聚合数字与脱敏手机号，
+// 绝不透传 batchTaskResults 原始内容（其中可能含凭据快照）。
+const BOARD_TASKS = [
+  { key: 'sign', label: '定时签到', autoField: 'lastAutoSignDay', doneDay: 'lastSignSuccessDay' },
+  { key: 'share', label: '文章分享', autoField: 'lastAutoShareDay', doneDay: 'lastShareSuccessDay' },
+  { key: 'partner', label: '领地打卡', autoField: 'lastAutoPartnerDay', doneDay: 'lastPartnerSuccessDay' },
+  { key: 'comment', label: '文章评论', autoField: 'lastAutoCommentDay', doneDay: 'lastCommentSuccessDay' },
+  { key: 'supplement', label: '一键补签', autoField: 'lastAutoSupplementDay' },
+  { key: 'coupon', label: '领券中心', autoField: 'lastAutoCouponDay' }
+]
+
+async function adminTaskBoard(oid) {
+  if (!(await isAdmin(oid))) return fail('仅管理员可用', 'NO_PERMISSION')
+  const now = Date.now()
+  const today = bjDateStr(now)
+  const [cfgRes, stRes, schRes] = await Promise.all([
+    db.collection(C_CONFIG).limit(1000).get(),
+    db.collection(C_STATE).limit(1000).get(),
+    db.collection(C_SCHEDULE).limit(1000).get()
+  ])
+  const cfgByOid = {}
+  ;(cfgRes.data || []).forEach(function (c) {
+    const id = String(c._openid || '')
+    if (!id || !String(c.mobile || '').trim() || !(c.token || c.refreshToken)) return
+    const prev = cfgByOid[id]
+    if (!prev || (c.updatedAt || c.loginAt || 0) > (prev.updatedAt || prev.loginAt || 0)) cfgByOid[id] = c
+  })
+  const stByOid = {}
+  ;(stRes.data || []).forEach(function (s) {
+    const id = String(s._openid || '')
+    if (id) stByOid[id] = s
+  })
+  const schByOid = {}
+  ;(schRes.data || []).forEach(function (j) {
+    const id = String(j._openid || '')
+    if (id) schByOid[id] = j
+  })
+
+  // 凭据有效口径与 adminCredentialStats 完全一致：未过期且未处于熔断期
+  const validOids = Object.keys(cfgByOid).filter(function (id) {
+    const info = credentialDeleteInfo(cfgByOid[id], now)
+    return !info.expired && !credInvalidActive(stByOid[id] || {}, now)
+  })
+  const auto = {}, any = {}, enabledByTask = {}
+  BOARD_TASKS.forEach(function (t) { auto[t.key] = 0; any[t.key] = 0; enabledByTask[t.key] = 0 })
+  let enabledUsers = 0, activeAutoUsers = 0
+  validOids.forEach(function (id) {
+    const st = stByOid[id] || {}
+    const j = schByOid[id] || {}
+    let dayAuto = 0
+    BOARD_TASKS.forEach(function (t) {
+      const enabled = t.key === 'sign' ? !!j.enabled : !!j[t.key + 'Enabled']
+      if (enabled) enabledByTask[t.key]++
+      if (st[t.autoField] === today) { auto[t.key]++; dayAuto++ }
+      const doneToday = st[t.autoField] === today ||
+        (t.doneDay && st[t.doneDay] === today) ||
+        (t.key === 'sign' && Array.isArray(st.signDays) && st.signDays.indexOf(today) >= 0) ||
+        (t.key === 'supplement' && Array.isArray(st.supplementHistory) &&
+          st.supplementHistory.some(function (h) { return h && h.day === today })) ||
+        (t.key === 'coupon' && st.couponTask && st.couponTask.at && bjDateStr(st.couponTask.at) === today)
+      if (doneToday) any[t.key]++
+    })
+    if (BOARD_TASKS.some(function (t) { return t.key === 'sign' ? !!j.enabled : !!j[t.key + 'Enabled'] })) enabledUsers++
+    if (dayAuto > 0) activeAutoUsers++
+  })
+
+  // 邮件统计覆盖所有开启合集监听 / 已配置邮箱的用户（含已熔断者，其失败说明同样会发信）
+  const mail = { batchSentToday: 0, batchPending: 0, listenEnabled: 0, mailConfigured: 0,
+    authLowSentToday: 0, recent: [] }
+  const recentRows = []
+  Object.keys(stByOid).forEach(function (id) {
+    const st = stByOid[id] || {}
+    if (st.mailUser && st.mailPass && st.notifyEmail) mail.mailConfigured++
+    if (st.notifyOnScheduleBatch) mail.listenEnabled++
+    if (st.lastAuthLowNoticeDay === today) mail.authLowSentToday++
+    const sentAt = Number(st.lastBatchMailAt || 0)
+    if (sentAt && bjDateStr(sentAt) === today) mail.batchSentToday++
+    const b = st.batchTaskResults
+    if (st.notifyOnScheduleBatch && b && b.day === today && !b.sent) mail.batchPending++
+    if (sentAt) {
+      const results = (b && b.results) || {}
+      const keys = Object.keys(results)
+      const okCount = keys.filter(function (k) { return results[k] && results[k].ok }).length
+      recentRows.push({ mobile: maskMobile(cfgByOid[id] && cfgByOid[id].mobile),
+        at: sentAt, sentToday: bjDateStr(sentAt) === today,
+        okCount: okCount, failCount: keys.length - okCount })
+    }
+  })
+  recentRows.sort(function (a, b) { return b.at - a.at })
+  mail.recent = recentRows.slice(0, 8)
+
+  return ok({
+    day: today, updatedAt: now,
+    cred: { total: Object.keys(cfgByOid).length, valid: validOids.length,
+      invalid: Object.keys(cfgByOid).length - validOids.length },
+    schedule: { enabledUsers: enabledUsers, enabledByTask: enabledByTask },
+    tasks: { auto: auto, any: any, validUsers: validOids.length, activeAutoUsers: activeAutoUsers },
+    mail: mail
+  })
+}
+
 async function adminAuthLogs(oid, suffix) {
   if (!(await isAdmin(oid))) return fail('仅管理员可用', 'NO_PERMISSION')
   const r = await db.collection(C_AUTH_LOG).orderBy('createdAt', 'desc').limit(500).get()
@@ -427,5 +529,5 @@ async function getAdConfig(oid) {
   return ok({ adUnitId: s.adUnitId || '' })
 }
 
-  return { maskMobile, isAdmin, getAuthDoc, addAuthLog, ensureAuth, baseExpireOf, freeFloorOf, effectiveExpire, authView, taskAuthGate, getAuthSettings, requestAuth, watchAdReward, mobileSuffix, adminListAuth, adminCredentialStats, adminAuthLogs, adminGrant, adminSetAdConfig, getAuthViewForClient, getAdConfig }
+  return { maskMobile, isAdmin, getAuthDoc, addAuthLog, ensureAuth, baseExpireOf, freeFloorOf, effectiveExpire, authView, taskAuthGate, getAuthSettings, requestAuth, watchAdReward, mobileSuffix, adminListAuth, adminCredentialStats, adminTaskBoard, adminAuthLogs, adminGrant, adminSetAdConfig, getAuthViewForClient, getAdConfig }
 }

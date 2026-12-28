@@ -150,3 +150,51 @@ button.btn.btn-danger { color: var(--danger); border-color: var(--danger-line); 
 
 
 .ant-link.is-disabled { color: var(--faint); opacity: .6; }
+
+/* ===== 管理员：实时任务与邮件看板 ===== */
+.board {
+  background: var(--brand-soft);
+  border: 1rpx solid var(--brand-line);
+  border-radius: var(--r-card);
+  padding: 22rpx 24rpx;
+  margin-bottom: 20rpx;
+}
+.board-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16rpx; }
+.board-head .ant-tag { flex-shrink: 0; }
+.board-title { font-size: 26rpx; font-weight: 600; color: var(--brand); }
+.board-sub { font-size: 21rpx; color: var(--sub); margin-top: 6rpx; font-family: var(--font-num); }
+.board-kpis { display: flex; margin-top: 18rpx; }
+.board-kpi {
+  flex: 1 1 0; min-width: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+}
+.board-kpi-num {
+  font-family: var(--font-num); font-size: 36rpx; font-weight: 700;
+  line-height: 1.2; color: var(--ink);
+}
+.board-kpi-ok { color: var(--success); }
+.board-kpi-mail { color: var(--brand); }
+.board-kpi-label { font-size: 20rpx; color: var(--sub); margin-top: 4rpx; text-align: center; }
+.board-subtitle {
+  font-size: 22rpx; font-weight: 600; color: var(--ink);
+  margin: 20rpx 0 10rpx; padding-top: 14rpx; border-top: 1rpx solid var(--brand-line);
+}
+.board-subtitle-hint { font-weight: 400; color: var(--faint); font-size: 20rpx; }
+.board-grid { display: flex; flex-wrap: wrap; gap: 10rpx; }
+.board-cell {
+  width: calc((100% - 20rpx) / 3); box-sizing: border-box;
+  background: var(--surface);
+  border: 1rpx solid var(--brand-line); border-radius: 12rpx;
+  padding: 12rpx 10rpx; display: flex; flex-direction: column; align-items: center;
+}
+.board-cell-name { font-size: 21rpx; color: var(--sub); }
+.board-cell-num { font-family: var(--font-num); font-size: 26rpx; font-weight: 600; color: var(--ink); margin-top: 4rpx; }
+.board-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12rpx;
+  font-size: 22rpx; color: var(--sub); padding: 8rpx 0;
+}
+.board-row text:last-child { font-family: var(--font-num); color: var(--ink); flex-shrink: 0; }
+.board-recent-mobile { font-family: var(--font-num); color: var(--ink) !important; flex-shrink: 0; }
+.board-recent-stat { flex: 1; text-align: center; font-size: 20rpx !important; color: var(--sub) !important; }
+.board-recent-time { font-size: 20rpx !important; color: var(--faint) !important; }
+.board-note { font-size: 20rpx; color: var(--faint); line-height: 1.6; margin-top: 14rpx; }

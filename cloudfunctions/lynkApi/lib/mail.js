@@ -35,14 +35,15 @@ function hasMailConfig(st) {
 // include: { sign, share, partner, comment, supplement, coupon } —— 邮件内容开关
 //   （只决定邮件里是否包含该任务信息，与「任务是否执行」无关；执行由控制台定时任务配置独占控制）。
 //   缺省视为全部显示，兼容老用户。
-function scheduleBatchMailText(status, tasks, include) {
+function scheduleBatchMailText(status, tasks, include, isUpdate) {
   const inc = include || {}
   const show = function (k) { return inc[k] !== false }
   const lines = [
-    'Ly-ZR助手 · 定时任务合集报告',
-    '生成时间：' + new Date().toLocaleString('zh-CN'),
-    ''
+    'Ly-ZR助手 · 定时任务合集报告' + (isUpdate ? '（领地打卡补跑更新）' : ''),
+    '生成时间：' + new Date().toLocaleString('zh-CN')
   ]
+  if (isUpdate) lines.push('说明：领克官方活动恢复后已补跑领地打卡，本邮件为当日最终结果更新版')
+  lines.push('')
   const t = tasks || {}
   // 签到：定时任务的 sign 结果是 runTasksForUser 的聚合结构 {sign:{ok,msg,...}, status, steps}，
   // 兼容旧/扁平的 {ok,msg,continueDays}；连续签到天数优先取签到结果，缺失时取状态快照

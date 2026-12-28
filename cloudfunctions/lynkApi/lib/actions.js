@@ -44,6 +44,7 @@ module.exports = function createActions(ctx) {
   const adminListAuth = ctx.auth.adminListAuth
   const adminAuthLogs = ctx.auth.adminAuthLogs
   const adminCredentialStats = ctx.auth.adminCredentialStats
+  const adminTaskBoard = ctx.auth.adminTaskBoard
   const adminGrant = ctx.auth.adminGrant
   const adminSetAdConfig = ctx.auth.adminSetAdConfig
   // 定时与令牌
@@ -163,6 +164,7 @@ module.exports = function createActions(ctx) {
     adminListAuth: function (oid, event) { return adminListAuth(oid, event && event.suffix) },
     adminAuthLogs: function (oid, event) { return adminAuthLogs(oid, event && event.suffix) },
     adminCredentialStats: function (oid) { return adminCredentialStats(oid) },
+    adminTaskBoard: function (oid) { return adminTaskBoard(oid) },
     adminGrant: function (oid, event) { return adminGrant(oid, event && event.target, event && event.kind, event && event.days) },
     adminSetAdConfig: function (oid, event) { return adminSetAdConfig(oid, event && event.adUnitId) },
 

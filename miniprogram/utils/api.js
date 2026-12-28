@@ -148,6 +148,7 @@ module.exports = {
   adminListAuth: function (suffix) { return call('adminListAuth', { suffix: suffix || '' }) },
   adminAuthLogs: function (suffix) { return call('adminAuthLogs', { suffix: suffix || '' }) },
   adminCredentialStats: function () { return call('adminCredentialStats', {}) },
+  adminTaskBoard: function () { return call('adminTaskBoard', {}) },
   adminGrant: function (target, kind, days) { return call('adminGrant', { target: target, kind: kind, days: days }) },
   adminSetAdConfig: function (adUnitId) { return call('adminSetAdConfig', { adUnitId: adUnitId }) },
   // 配置页 HAR 导入区两个全局展示框（所有人可读，仅管理员可编辑）

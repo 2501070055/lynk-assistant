@@ -34,10 +34,10 @@ module.exports = function createTimer(ctx) {
   const doAutoSupplement = ctx.doAutoSupplement
   const doCouponClaim = ctx.doCouponClaim
 
-async function sendScheduleBatchMail(oid, status, tasks) {
+async function sendScheduleBatchMail(oid, status, tasks, isUpdate) {
   const st = await getState(oid) || {}
-  const subject = 'Ly-ZR助手 · 定时任务合集报告 · ' + bjDateStr()
-  const m = await sendMail(st, subject, scheduleBatchMailText(status, tasks, st.batchMailInclude))
+  const subject = 'Ly-ZR助手 · 定时任务合集报告' + (isUpdate ? '（领地打卡补跑更新）' : '') + ' · ' + bjDateStr()
+  const m = await sendMail(st, subject, scheduleBatchMailText(status, tasks, st.batchMailInclude, isUpdate))
   await setState(oid, { lastBatchMailAt: Date.now(), notifyEmailUsed: m.to })
   return m
 }
@@ -468,6 +468,24 @@ async function timerTrigger(triggerName) {
         results.push({ openid: oid, type: 'batchMail', error: (e && e.message) || '汇总邮件发送失败' })
       }
     }
+    // 补发分支：当天合集邮件已发出，但后续领地活动恢复且跟随补跑打卡成功时，
+    // 以最新 batchTaskResults 再发一封「更新」邮件，避免用户停留在「活动未开启/失败」的首封报告。
+    // 仅打卡成功才补发，每人每天最多补发一次（batchTaskResults.rallyResent）。
+    const resendBatchMail = async function (oid) {
+      const cur = await getState(oid) || {}
+      const b = (cur.batchTaskResults && cur.batchTaskResults.day === today) ? cur.batchTaskResults : null
+      if (!b || !b.sent || b.rallyResent) return
+      const p = b.results && b.results.partner
+      if (!p || !p.ok || p.skipped || (p.data && p.data.skipped)) return
+      b.rallyResent = true
+      await setState(oid, { batchTaskResults: b })
+      try {
+        const m = await sendScheduleBatchMail(oid, (b.results.sign || {}).status || null, b.results, true)
+        results.push({ openid: oid, type: 'batchMailResent', sent: true, messageId: m.messageId })
+      } catch (e) {
+        results.push({ openid: oid, type: 'batchMailResent', error: (e && e.message) || '更新汇总邮件补发失败' })
+      }
+    }
 
     // 六类任务的时间窗、完成标记与成功判定集中声明，预筛与执行共用同一套规则
     const TASK_SPECS = [
@@ -593,6 +611,7 @@ async function timerTrigger(triggerName) {
     let rallySuccessThisRun = 0          // 本轮领地打卡真实成功次数（含跟随补跑前的主队列）
     let inactiveThisRun = 0              // 本轮观察到「官方活动未开启」的次数
     const partnerTriedOids = new Set()   // 本轮已实际发起过领地打卡的成员，避免同轮连续两次写请求
+    const resendOids = []                // 已发过首封合集邮件、本轮跟随补跑打卡成功的成员，需补发更新邮件
     const runOne = async function (item) {
       const oid = item.oid, batchOn = !!item.st.notifyOnScheduleBatch
       // 补跑次数只在本轮确有任务实际执行时计一次；活动未开启等「当日跳过」不计入，
@@ -733,6 +752,11 @@ async function timerTrigger(triggerName) {
           await setState(oid, patch)
           results.push({ openid: oid, type: 'partner', rally: true, result: rr })
           if (batchOn) await recordBatchResult(oid, 'partner', rr)
+          // 仅当本轮补跑前首封合集邮件已发出，才安排补发更新邮件（避免同轮首封+补发重复）
+          if (batchOn && okRun) {
+            const bCur = (await getState(oid) || {}).batchTaskResults
+            if (bCur && bCur.day === today && bCur.sent && !bCur.rallyResent) resendOids.push(oid)
+          }
         } catch (e) {
           results.push({ openid: oid, type: 'partner', rally: true, error: e.message })
         }
@@ -760,6 +784,11 @@ async function timerTrigger(triggerName) {
         try { await maybeSendBatch(item.oid, item.job, rallyActive) }
         catch (e) { results.push({ openid: item.oid, type: 'batchMail', error: (e && e.message) || '汇总邮件发送失败' }) }
       }
+    }
+    // 首封邮件已发出、但随后跟随补跑成功的成员，补发一封更新版汇总邮件
+    for (const oid of resendOids) {
+      try { await resendBatchMail(oid) }
+      catch (e) { results.push({ openid: oid, type: 'batchMailResent', error: (e && e.message) || '更新汇总邮件补发失败' }) }
     }
   } catch (e) { results.push({ type: 'task', error: e.message }) }
   return results

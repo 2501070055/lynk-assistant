@@ -26,6 +26,9 @@ Page({
     logCategory: 'request',
     adminLoading: false,
     credStats: { total: 0, valid: 0, invalid: 0 },
+    board: null,
+    boardTimeText: '',
+    boardTaskRows: [],
     adUnitId: '',
     adUnitInput: '',
     savingAdUnit: false,
@@ -61,6 +64,7 @@ Page({
       }
       self.setData({ ready: true, denied: false })
       self.loadAdminData()
+      self.startBoardPolling()
     }).catch(function (e) {
       self.setData({ ready: true, denied: true })
       wx.showToast({ title: (e && e.msg) || '权限校验失败', icon: 'none' })
@@ -74,16 +78,66 @@ Page({
     return (d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes())
   },
 
+  fmtClock: function (ts) {
+    if (!ts) return ''
+    const d = new Date(Number(ts) + 8 * 3600000)
+    const p = function (n) { return n < 10 ? '0' + n : '' + n }
+    return p(d.getUTCHours()) + ':' + p(d.getUTCMinutes()) + ':' + p(d.getUTCSeconds())
+  },
+
   // ---------- 管理员数据 ----------
   loadAdminData: function () {
     this.loadAdminUsers()
     this.loadAdminLogs()
     this.loadCredentialStats()
     this.loadAdConfig()
+    return this.loadTaskBoard()
   },
   refreshAdminData: function () {
     if (this.data.adminLoading) return
     this.loadAdminData()
+  },
+  onPullDownRefresh: function () {
+    const self = this
+    if (!(app.globalData && app.globalData.logged) || this.data.denied) {
+      wx.stopPullDownRefresh()
+      return
+    }
+    this.loadAdminData().then(function () { wx.stopPullDownRefresh() },
+      function () { wx.stopPullDownRefresh() })
+  },
+  onHide: function () { this.stopBoardPolling() },
+  onUnload: function () { this.stopBoardPolling() },
+  startBoardPolling: function () {
+    this.stopBoardPolling()
+    const self = this
+    this._boardTimer = setInterval(function () {
+      if (!(app.globalData && app.globalData.logged)) return
+      self.loadTaskBoard(true)
+    }, 20000)
+  },
+  stopBoardPolling: function () {
+    if (this._boardTimer) { clearInterval(this._boardTimer); this._boardTimer = null }
+  },
+  loadTaskBoard: function (silent) {
+    const self = this
+    return api.adminTaskBoard().then(function (r) {
+      if (!r) return
+      const auto = (r.tasks && r.tasks.auto) || {}
+      const any = (r.tasks && r.tasks.any) || {}
+      const rows = [
+        ['sign', '定时签到'], ['share', '文章分享'], ['partner', '领地打卡'],
+        ['comment', '文章评论'], ['supplement', '一键补签'], ['coupon', '领券中心']
+      ].map(function (x) {
+        return { key: x[0], label: x[1], auto: Number(auto[x[0]]) || 0, any: Number(any[x[0]]) || 0 }
+      })
+      const mail = Object.assign({}, r.mail || {})
+      mail.recent = (mail.recent || []).map(function (m) {
+        return Object.assign({}, m, { atText: self.fmtTime(m.at) })
+      })
+      const board = Object.assign({}, r, { mail: mail })
+      self.setData({ board: board, boardTaskRows: rows, boardTimeText: self.fmtClock(board.updatedAt) })
+    }).catch(function (e) { if (!silent) util.softLoadFail(self, e, 'mine') })
   },
   loadCredentialStats: function () {
     const self = this
