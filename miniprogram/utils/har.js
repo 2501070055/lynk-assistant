@@ -1,5 +1,6 @@
 // miniprogram/utils/har.js — 手机领克APP 登录 HAR 解析
 // 移植自 lynk_all_in_one.py 的 parse_login_har / parse_tokens / _is_mobile_app_entry。
+var util = require('./util.js')
 // 只认手机领克APP导出的 HAR：APP 原生网关域名 + CA_*SDK UA + 原生 X-Ca-Key(203760416)。
 
 var APP_GATEWAY_HOSTS = [
@@ -178,7 +179,7 @@ function parseLoginHar(text) {
   var chosenExpiry = expiryOf(chosen.tokens)
   var valid = chosenExpiry > Date.now()
   var validReason = valid ? '' :
-    (chosenExpiry ? '凭据已过期（到期 ' + new Date(chosenExpiry).toLocaleString() + '）' : 'HAR 中未包含有效的到期时间字段')
+    (chosenExpiry ? '凭据已过期（到期 ' + util.fmtTime(chosenExpiry) + '）' : 'HAR 中未包含有效的到期时间字段')
   tokens.expireAtMs = toMs(tokens.expireAt)
   tokens.refreshExpireAtMs = toMs(tokens.refreshExpireAt)
   // 从 centerUserInfoDto 补 accountId / mobile / deviceId / displayName
@@ -415,7 +416,7 @@ function parseMiniLoginHar(text) {
   return {
     ok: true,
     valid: valid,
-    validReason: valid ? '' : '凭据已过期（到期 ' + new Date(expiry).toLocaleString() + '）',
+    validReason: valid ? '' : '凭据已过期（到期 ' + util.fmtTime(expiry) + '）',
     source: 'miniprogram-har',
     sourceLabel: '小程序 HAR',
     tokens: tokens,

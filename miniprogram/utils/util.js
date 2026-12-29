@@ -1,10 +1,11 @@
 // utils/util.js — 视图层格式化工具
 
+// 北京时间 YYYY-MM-DD HH:mm（小程序运行环境时区不固定，统一 +8 取 UTC 字段）
 function fmtTime(ts) {
   if (!ts) return ''
-  const d = new Date(ts)
+  const d = new Date(Number(ts) + 8 * 3600000)
   const p = function (n) { return n < 10 ? '0' + n : '' + n }
-  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes())
+  return d.getUTCFullYear() + '-' + p(d.getUTCMonth() + 1) + '-' + p(d.getUTCDate()) + ' ' + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes())
 }
 
 // 任务键与展示信息

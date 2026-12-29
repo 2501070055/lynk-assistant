@@ -3,11 +3,12 @@
 const api = require('../../utils/api.js')
 const app = getApp()
 
+// 北京时间 YYYY-MM-DD HH:mm
 function fmtTime(ts) {
   if (!ts) return '-'
-  const d = new Date(ts)
+  const d = new Date(Number(ts) + 8 * 3600000)
   const p = function (n) { return n < 10 ? '0' + n : '' + n }
-  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes())
+  return d.getUTCFullYear() + '-' + p(d.getUTCMonth() + 1) + '-' + p(d.getUTCDate()) + ' ' + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes())
 }
 
 Page({

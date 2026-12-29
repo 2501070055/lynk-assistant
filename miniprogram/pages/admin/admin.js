@@ -93,9 +93,9 @@ Page({
 
   fmtTime: function (ts) {
     if (!ts) return ''
-    const d = new Date(Number(ts))
+    const d = new Date(Number(ts) + 8 * 3600000)
     const p = function (n) { return n < 10 ? '0' + n : '' + n }
-    return (d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes())
+    return (d.getUTCMonth() + 1) + '-' + p(d.getUTCDate()) + ' ' + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes())
   },
 
   fmtClock: function (ts) {
