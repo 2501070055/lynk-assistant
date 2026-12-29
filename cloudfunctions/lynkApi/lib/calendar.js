@@ -7,6 +7,14 @@ function bjDateStr(ts) {
   return d.getUTCFullYear() + '-' + p(d.getUTCMonth() + 1) + '-' + p(d.getUTCDate())
 }
 
+// 北京时间日期时间 YYYY-MM-DD HH:mm:ss（邮件正文展示用，避免 UTC 容器显示前一天）
+function bjDateTimeStr(ts) {
+  const d = new Date((ts == null ? Date.now() : Number(ts)) + 8 * 3600000)
+  const p = function (n) { return n < 10 ? '0' + n : '' + n }
+  return d.getUTCFullYear() + '-' + p(d.getUTCMonth() + 1) + '-' + p(d.getUTCDate()) +
+    ' ' + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes()) + ':' + p(d.getUTCSeconds())
+}
+
 // 给定时间戳所在北京时间自然日的 24:00（即次日 00:00）毫秒时间戳
 function bjDayEndTs(ts) {
   const t = ts == null ? Date.now() : Number(ts)
@@ -90,6 +98,7 @@ function buildMonthView(signedMap, year, month, supplementedSet) {
 
 module.exports = {
   bjDateStr: bjDateStr,
+  bjDateTimeStr: bjDateTimeStr,
   bjDayEndTs: bjDayEndTs,
   credInvalidUntil: credInvalidUntil,
   credInvalidActive: credInvalidActive,

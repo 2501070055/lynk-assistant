@@ -1,4 +1,5 @@
 // cloudfunctions/lynkApi/lib/mail.js — SMTP 发信与定时任务合集邮件文本
+const { bjDateTimeStr } = require('./calendar.js')
 
 // nodemailer 惰性加载，依赖缺失不影响登录/签到/查询
 let _nodemailer = null
@@ -40,7 +41,7 @@ function scheduleBatchMailText(status, tasks, include, isUpdate) {
   const show = function (k) { return inc[k] !== false }
   const lines = [
     'Ly-ZR助手 · 定时任务合集报告' + (isUpdate ? '（领地打卡补跑更新）' : ''),
-    '生成时间：' + new Date().toLocaleString('zh-CN')
+    '生成时间：' + bjDateTimeStr()
   ]
   if (isUpdate) lines.push('说明：领克官方活动恢复后已补跑领地打卡，本邮件为当日最终结果更新版')
   lines.push('')
