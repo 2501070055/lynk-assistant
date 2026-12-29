@@ -104,8 +104,8 @@ module.exports = function createActions(ctx) {
     importCredential: function (oid, event) { return importCredential(oid, event) },
     getCaptchaHtml: function (oid) { return getCaptchaHtml(oid) },
     saveConfig: async function (oid, event) {
-      await saveConfig(oid, (event && event.config) || {})
-      return ok({ saved: true })
+      const saved = await saveConfig(oid, (event && event.config) || {})
+      return saved || ok({ saved: true })
     },
     getConfig: async function (oid) { return ok(await getConfigMasked(oid)) },
     dashboard: function (oid, event) { return getDashboard(oid, event) },

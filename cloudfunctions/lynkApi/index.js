@@ -144,6 +144,39 @@ const toMs = function (v) {
 }
 
 // 保存短信登录得到的凭据（也兼容旧 loginJson）
+// 跨微信唯一占用校验：同一领克账号（手机号或 userId）只允许绑定一个微信。
+// - 仅「新绑定」或「换领克账号」时检查；同一微信重复保存/重登同一手机号放行，不影响被动续期；
+// - 占用释放：原微信自助注销（mine）或管理员代注销（admin）会删除 lynk_config；
+// - 查询异常降级放行，避免数据库抖动阻断正常登录。
+async function assertAccountNotOccupied(oid, mobile, userId, oldDoc) {
+  const oldMobile = String((oldDoc && oldDoc.mobile) || '').trim()
+  const oldUserId = String((oldDoc && oldDoc.userId) || '').trim()
+  const mobileChanged = !!mobile && mobile !== oldMobile
+  const userIdChanged = !!userId && userId !== oldUserId
+  if (!mobileChanged && !userIdChanged) return null
+  try {
+    if (mobileChanged) {
+      const r = await db.collection(C_CONFIG).where({ mobile: mobile }).limit(10).get()
+      const other = ((r && r.data) || []).find(function (c) { return c && String(c._openid || '') !== oid })
+      if (other) {
+        return fail('该领克账号已绑定其他微信（尾号 ' + String(other._openid || '').slice(-4) +
+          '），请先在原微信注销或联系管理员解绑后再绑定', 'LYNK_ACCOUNT_BOUND')
+      }
+    }
+    if (userIdChanged && userId) {
+      const r = await db.collection(C_CONFIG).where({ userId: userId }).limit(10).get()
+      const other = ((r && r.data) || []).find(function (c) { return c && String(c._openid || '') !== oid })
+      if (other) {
+        return fail('该领克账号已绑定其他微信（尾号 ' + String(other._openid || '').slice(-4) +
+          '），请先在原微信注销或联系管理员解绑后再绑定', 'LYNK_ACCOUNT_BOUND')
+      }
+    }
+  } catch (e) {
+    log.warn('[saveConfig exclusive check skipped]', e && e.message)
+  }
+  return null
+}
+
 async function saveConfig(oid, cfg) {
   cfg = cfg || {}
   let extracted = {}
@@ -182,6 +215,8 @@ async function saveConfig(oid, cfg) {
     updatedAt: Date.now()
   }
   const doc = await getConfigDoc(oid)
+  const occupied = await assertAccountNotOccupied(oid, clean.mobile, clean.userId, doc)
+  if (occupied) return occupied
   if (doc) await db.collection(C_CONFIG).doc(doc._id).update({ data: clean })
   else await db.collection(C_CONFIG).add({ data: Object.assign({ _openid: oid, createdAt: Date.now() }, clean) })
   // 重新导入凭据 / 短信登录成功：解除定时任务凭据熔断
@@ -197,7 +232,7 @@ async function saveConfig(oid, cfg) {
       }
     } catch (e) { log.error('[saveConfig sync mobile]', e && e.message) }
   }
-  return true
+  return null
 }
 
 async function updateCred(oid, cred) {
@@ -412,7 +447,7 @@ async function smsLogin(oid, p) {
   if (!r.ok) return fail('登录失败：' + ((r.raw && r.raw.message) || r.raw && r.raw.code || '验证码错误'), 'LOGIN_FAIL')
   const tokens = lynk.parseTokens(r.data)
   if (!tokens.token) return fail('未从登录响应中解析出 token', 'NO_TOKEN')
-  await saveConfig(oid, {
+  const saved = await saveConfig(oid, {
     token: tokens.token,
     refreshToken: tokens.refreshToken,
     deviceId: deviceId,
@@ -422,6 +457,7 @@ async function smsLogin(oid, p) {
     smsVerified: true,
     loginAt: Date.now()
   })
+  if (saved) return saved
   await setState(oid, { pendingLogin: null })
   if (pending.captchaFileId) await deleteCaptchaFile(pending.captchaFileId)
   return ok({
@@ -440,7 +476,7 @@ async function importLoginHar(oid, p) {
   if (!token) return fail('未解析出有效 token', 'NO_TOKEN')
   const stOld = await getState(oid) || {}
   const pendingFile = (stOld.pendingLogin && stOld.pendingLogin.captchaFileId) || ''
-  await saveConfig(oid, {
+  const saved = await saveConfig(oid, {
     token: token,
     refreshToken: refreshToken,
     deviceId: String(p.deviceId || '').trim(),
@@ -453,6 +489,7 @@ async function importLoginHar(oid, p) {
     smsVerified: true,
     loginAt: Date.now()
   })
+  if (saved) return saved
   if (pendingFile) {
     await setState(oid, { pendingLogin: null })
     await deleteCaptchaFile(pendingFile)
@@ -535,7 +572,8 @@ async function importMiniProgramToken(oid, p) {
   const pr = prepared.probe
   const stOld = await getState(oid) || {}
   const pendingFile = (stOld.pendingLogin && stOld.pendingLogin.captchaFileId) || ''
-  await saveConfig(oid, data)
+  const saved = await saveConfig(oid, data)
+  if (saved) return saved
   if (pendingFile) {
     await setState(oid, { pendingLogin: null })
     await deleteCaptchaFile(pendingFile)

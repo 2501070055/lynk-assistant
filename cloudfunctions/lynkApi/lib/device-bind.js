@@ -251,7 +251,13 @@ module.exports = function createDeviceBind(ctx) {
     }
     if (reserved.response) return reserved.response
     try {
-      await saveConfig(oid, data)
+      const saved = await saveConfig(oid, data)
+      if (saved) {
+        if (reserved.created) {
+          try { await db.collection(C_BINDING).doc(reserved.binding._id).remove() } catch (e2) {}
+        }
+        return saved
+      }
     } catch (e) {
       if (reserved.created) {
         try { await db.collection(C_BINDING).doc(reserved.binding._id).remove() } catch (e2) {}
