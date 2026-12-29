@@ -11,7 +11,7 @@
 
   <view wx:if="{{!logged}}" class="card offset-l">
     <view class="card-title">电脑软件同步绑定</view>
-    <view class="card-sub">登录后输入电脑端生成的 8 位绑定码，将凭据同步到当前微信</view>
+    <view class="card-sub">登录后输入电脑端 8 位绑定码，同步凭据</view>
     <view class="hint">可先返回控制台浏览公告与功能介绍</view>
     <view class="btn-row">
       <button class="btn btn-primary" bindtap="quickLogin">微信登录</button>

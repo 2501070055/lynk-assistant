@@ -15,7 +15,7 @@
   <!-- 未登录：展示功能说明，登录完全自主 -->
   <view wx:if="{{!logged}}" class="card offset-l">
     <view class="card-title">接收任务邮件</view>
-    <view class="card-sub">登录后填写接收邮箱；发件默认用管理员配置，也可自行修改</view>
+    <view class="card-sub">登录后设置接收与发件邮箱，发件默认用管理员配置</view>
     <view class="hint">可先返回控制台浏览公告与功能介绍</view>
     <view class="btn-row">
       <button class="btn btn-primary" bindtap="quickLogin">微信登录</button>
