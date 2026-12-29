@@ -59,6 +59,7 @@ module.exports = {
   smsLogin: function (mobile, deviceId, code) {
     return call('smsLogin', { mobile: mobile, deviceId: deviceId, code: code })
   },
+  checkMobileOccupied: function (mobile) { return call('checkMobileOccupied', { mobile: mobile }) },
   // 手机领克APP 登录 HAR 导入（凭据由前端 har.js 解析，这里传解析结果）
   importLoginHar: function (tokens) { return call('importLoginHar', tokens || {}) },
   // 小程序登录凭据导入（粘贴裸 token 或小程序 HAR 解析结果，云端探测有效后保存）
@@ -70,9 +71,6 @@ module.exports = {
   // 用户配置（登录后可用）
   saveConfig: function (cfg) { return call('saveConfig', { config: cfg }) },
   getConfig: function () { return call('getConfig', {}) },
-  refresh: function () { return call('refresh', {}) },
-  // 兼容旧 HAR 解析入口
-  parseHar: function (harText) { return call('parseHar', { harText: harText }) },
 
   // 状态查询 + 签到（每日任务）
   queryStatus: function () { return call('queryStatus', {}) },
@@ -120,10 +118,6 @@ module.exports = {
     return call('run', { mode: mode, accountId: accountId || '', notify: notify })
   },
 
-  // 兼容旧接口
-  runTask: function (task) { return call('runTask', { task: task }) },
-  runAll: function () { return call('runAll', {}) },
-
   // 定时执行开关与时间
   setSchedule: function (s) { return call('setSchedule', { schedule: s }) },
   getSchedule: function () { return call('getSchedule', {}) },
@@ -137,10 +131,6 @@ module.exports = {
   getNotifyOnScheduleBatch: function () { return call('getNotifyOnScheduleBatch', {}) },
   setBatchMailInclude: function (include) { return call('setBatchMailInclude', { include: include }) },
   getBatchMailInclude: function () { return call('getBatchMailInclude', {}) },
-  // 兼容旧接口
-  saveEmail: function (email) { return call('saveEmail', { email: email }) },
-  getEmail: function () { return call('getEmail', {}) },
-
   // ===== 定时任务授权 =====
   getMyAuth: function () { return call('getMyAuth', {}) },
   requestAuth: function (months, note) { return call('requestAuth', { months: months, note: note || '' }) },

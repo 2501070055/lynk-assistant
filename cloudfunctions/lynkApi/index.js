@@ -180,6 +180,16 @@ async function assertAccountNotOccupied(oid, mobile, userId, oldDoc) {
   return null
 }
 
+// 短信登录前的只读占用预检：复用唯一占用口径，命中返回中文提示；异常降级放行，由 saveConfig 兜底。
+async function checkMobileOccupied(oid, p) {
+  const mobile = plainMobile(String((p && p.mobile) || '').trim())
+  if (!/^1[3-9]\d{9}$/.test(mobile)) return ok({ occupied: false })
+  const doc = await getConfigDoc(oid)
+  const occupied = await assertAccountNotOccupied(oid, mobile, '', doc)
+  if (occupied) return ok({ occupied: true, code: occupied.code || 'LYNK_ACCOUNT_BOUND', msg: occupied.msg })
+  return ok({ occupied: false })
+}
+
 async function saveConfig(oid, cfg) {
   cfg = cfg || {}
   let extracted = {}
@@ -225,12 +235,12 @@ async function saveConfig(oid, cfg) {
   // 重新导入凭据 / 短信登录成功：解除定时任务凭据熔断
   try { await setState(oid, { credInvalid: false, credInvalidDetail: '', credInvalidAt: 0, credInvalidUntil: 0 }) }
   catch (e) { log.warn('[saveConfig clear credInvalid]', e && e.message) }
-  // 同步手机号到授权文档：部分用户（尤其管理员免授权）auth 文档 mobile 为空，
-  // 配置领克账号后回填，避免授权管理列表显示「未知用户」。不新建 auth 文档，避免影响授权状态。
+  // 同步手机号到授权文档：auth 文档为空时回填、换号时同步刷新，
+  // 确保管理员列表与尾号搜索显示当前手机号。仅改 mobile 字段，不动授权天数与到期时间。
   if (clean.mobile) {
     try {
       const authDoc = await getAuthDoc(oid)
-      if (authDoc && !authDoc.mobile) {
+      if (authDoc && String(authDoc.mobile || '').trim() !== clean.mobile) {
         await db.collection(C_AUTH).doc(authDoc._id).update({ data: { mobile: clean.mobile, updatedAt: Date.now() } })
       }
     } catch (e) { log.error('[saveConfig sync mobile]', e && e.message) }
@@ -1055,7 +1065,8 @@ const deviceBind = createDeviceBind({
 const actions = createActions({
   cloud: cloud, getState: getState, setState: setState,
   getConfigMasked: getConfigMasked, saveConfig: saveConfig,
-  smsStart: smsStart, smsVerify: smsVerify, smsLogin: smsLogin, importLoginHar: importLoginHar,
+  smsStart: smsStart, smsVerify: smsVerify, smsLogin: smsLogin, checkMobileOccupied: checkMobileOccupied,
+  importLoginHar: importLoginHar,
   importMiniProgramToken: importMiniProgramToken, importCredential: importCredential,
   queryStatus: queryStatus, getTaskStatuses: getTaskStatuses, getHistoryPayload: getHistoryPayload,
   getDashboard: getDashboard, selfDeleteAccount: selfDeleteAccount,

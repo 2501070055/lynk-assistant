@@ -216,7 +216,11 @@ module.exports = function createDeviceBind(ctx) {
     if (other) {
       await db.collection(C_BINDING).doc(other._id).update({ data: { active: false, unboundAt: now, updatedAt: now } })
     }
-    return { binding: Object.assign({ _id: id }, patch), created: created, idempotent: idempotent }
+    return {
+      binding: Object.assign({ _id: id }, patch), created: created, idempotent: idempotent,
+      previous: existing ? Object.assign({}, existing) : null,
+      deactivated: other ? [Object.assign({}, other)] : []
+    }
   }
 
   // 电脑端调用：绑定码 Claim 后上传脱敏后的小程序 HAR 凭据，云端再次探测并落库。
@@ -250,18 +254,38 @@ module.exports = function createDeviceBind(ctx) {
       return fail('账号绑定占用失败，请稍后重试', 'BIND_RESERVE_FAIL')
     }
     if (reserved.response) return reserved.response
+    // saveConfig 拒绝或异常时完整回滚绑定占位：新建文档删除，复用文档按快照恢复，
+    // 同时恢复因 replaceExisting 被停用的旧绑定，避免绑定状态与 lynk_config 不一致。
+    async function rollbackReservation(res) {
+      if (!res) return
+      if (res.created) {
+        try { await db.collection(C_BINDING).doc(res.binding._id).remove() } catch (e2) {}
+      } else if (res.previous) {
+        const prev = res.previous
+        try {
+          await db.collection(C_BINDING).doc(res.binding._id).update({ data: {
+            userHash: prev.userHash, openid: prev.openid, deviceId: prev.deviceId,
+            active: prev.active, boundAt: prev.boundAt, firstBoundAt: prev.firstBoundAt,
+            unboundAt: prev.unboundAt, updatedAt: prev.updatedAt
+          } })
+        } catch (e2) { log.error('[submitBoundCredential rollback]', e2 && e2.message) }
+      }
+      for (const old of (res.deactivated || [])) {
+        try {
+          await db.collection(C_BINDING).doc(old._id).update({ data: {
+            active: true, unboundAt: old.unboundAt || 0, updatedAt: old.updatedAt
+          } })
+        } catch (e2) { log.error('[submitBoundCredential rollback other]', e2 && e2.message) }
+      }
+    }
     try {
       const saved = await saveConfig(oid, data)
       if (saved) {
-        if (reserved.created) {
-          try { await db.collection(C_BINDING).doc(reserved.binding._id).remove() } catch (e2) {}
-        }
+        await rollbackReservation(reserved)
         return saved
       }
     } catch (e) {
-      if (reserved.created) {
-        try { await db.collection(C_BINDING).doc(reserved.binding._id).remove() } catch (e2) {}
-      }
+      await rollbackReservation(reserved)
       log.error('[submitBoundCredential save]', e && e.message)
       return fail('凭据保存失败，请稍后重试', 'BIND_SAVE_FAIL')
     }

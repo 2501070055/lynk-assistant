@@ -13,6 +13,7 @@ module.exports = function createActions(ctx) {
   const smsStart = ctx.smsStart
   const smsVerify = ctx.smsVerify
   const smsLogin = ctx.smsLogin
+  const checkMobileOccupied = ctx.checkMobileOccupied
   const importLoginHar = ctx.importLoginHar
   const importMiniProgramToken = ctx.importMiniProgramToken
   const importCredential = ctx.importCredential
@@ -99,6 +100,7 @@ module.exports = function createActions(ctx) {
     smsStart: function (oid, event) { return smsStart(oid, event.mobile) },
     smsVerify: function (oid, event) { return smsVerify(oid, event) },
     smsLogin: function (oid, event) { return smsLogin(oid, event) },
+    checkMobileOccupied: function (oid, event) { return checkMobileOccupied(oid, event) },
     importLoginHar: function (oid, event) { return importLoginHar(oid, event) },
     importMiniProgramToken: function (oid, event) { return importMiniProgramToken(oid, event) },
     importCredential: function (oid, event) { return importCredential(oid, event) },

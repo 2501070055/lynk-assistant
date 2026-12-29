@@ -86,7 +86,7 @@ module.exports = {
   C_PRIVACY_PREFIX: 'pc_',
   // 涉及提交/保存敏感个人信息或发送邮件的动作：须已有云端同意记录，或本次请求携带有效同意参数补写
   PRIVACY_GATE_ACTIONS: {
-    smsStart: 1, smsVerify: 1, smsLogin: 1, importLoginHar: 1, importMiniProgramToken: 1, importCredential: 1,
+    smsStart: 1, smsVerify: 1, smsLogin: 1, checkMobileOccupied: 1, importLoginHar: 1, importMiniProgramToken: 1, importCredential: 1,
     claimBindCode: 1, saveConfig: 1, saveMail: 1, sendTestMail: 1
   }
 }

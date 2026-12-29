@@ -195,7 +195,20 @@ Page({
     const mobile = (this.data.mobile || '').trim()
     this.setData({ busy: true, smsSent: false })
     wx.showLoading({ title: '获取安全验证…' })
-    api.smsStart(mobile).then(function (r) {
+    api.checkMobileOccupied(mobile).then(function (chk) {
+      if (chk && chk.occupied) {
+        wx.hideLoading()
+        self.setData({ busy: false })
+        wx.showModal({
+          title: '该手机号已被绑定',
+          content: chk.msg || '该领克账号已绑定其他微信，请先在原微信注销或联系管理员解绑后再绑定',
+          showCancel: false
+        })
+        return null
+      }
+      return api.smsStart(mobile)
+    }).then(function (r) {
+      if (!r) return
       wx.hideLoading()
       self.setData({ busy: false, mobileMask: r.mobile })
       if (r.deviceId) self.setData({ deviceId: r.deviceId })
