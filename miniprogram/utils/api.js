@@ -3,6 +3,22 @@
 
 const CONSENT_KEY = 'lynk_privacy_consent_v1'
 
+// 前端允许调用的 action 白名单，须与 cloudfunctions/lynkApi/lib/actions.js 注册表一致；
+// scripts/check-action-contract.js 会校验「前端调用 / 白名单 / 云端注册」三者严格一致。
+const ACTION_WHITELIST = Object.freeze([
+  'adminAuthLogs', 'adminCredentialStats', 'adminDeleteUnconfigured', 'adminErrorLogs', 'adminGrant',
+  'adminListAuth', 'adminSetAdConfig', 'adminTaskBoard', 'checkAuthLow', 'checkMobileOccupied',
+  'claimBindCode', 'dashboard', 'doAutoSupplement', 'doComment', 'doCouponClaim', 'doPartnerClockin',
+  'doShare', 'doSign', 'doSupplement', 'getAdConfig', 'getBatchMailInclude', 'getBindStatus',
+  'getCaptchaHtml', 'getCommentStatus', 'getConfig', 'getCouponStatus', 'getHistory', 'getMail',
+  'getMyAuth', 'getNotice', 'getNotifyOnScheduleBatch', 'getPartnerStatus', 'getQQGroup',
+  'getSchedule', 'getShareStatus', 'getSignCalendar', 'getSignMonthCalendar', 'getSupplementStatus',
+  'importCredential', 'importLoginHar', 'importMiniProgramToken', 'queryStatus', 'requestAuth',
+  'run', 'saveConfig', 'saveMail', 'saveNotice', 'saveQQGroup', 'selfDeleteAccount', 'sendTestMail',
+  'setBatchMailInclude', 'setNotifyOnScheduleBatch', 'setSchedule', 'smsLogin', 'smsStart',
+  'smsVerify', 'unbindDevice', 'watchAdReward'
+])
+
 // 读取本机有效同意记录；云端无存证时随请求附带，由云函数补写同意记录
 function consentPayload() {
   try {
@@ -20,6 +36,9 @@ function consentPayload() {
 
 function call(action, data) {
   data = data || {}
+  if (ACTION_WHITELIST.indexOf(action) === -1) {
+    return Promise.reject({ code: 'BAD_ACTION', msg: '未知操作' })
+  }
   return new Promise((resolve, reject) => {
     if (!wx.cloud) {
       reject({ code: 'NO_CLOUD', msg: '当前环境不支持云开发' })
@@ -51,6 +70,7 @@ function call(action, data) {
 }
 
 module.exports = {
+  ACTION_WHITELIST: ACTION_WHITELIST,
   // ===== 短信验证码登录（v2 主流程）=====
   smsStart: function (mobile) { return call('smsStart', { mobile: mobile }) },
   smsVerify: function (mobile, deviceId, geetest) {
