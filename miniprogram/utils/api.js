@@ -156,9 +156,6 @@ module.exports = {
   adminDeleteUnconfigured: function () { return call('adminDeleteUnconfigured', {}) },
   adminGrant: function (target, kind, days) { return call('adminGrant', { target: target, kind: kind, days: days }) },
   adminSetAdConfig: function (adUnitId) { return call('adminSetAdConfig', { adUnitId: adUnitId }) },
-  // 配置页 HAR 导入区两个全局展示框（所有人可读，仅管理员可编辑）
-  getHarBoxes: function () { return call('getHarBoxes', {}) },
-  saveHarBoxes: function (box1, box2) { return call('saveHarBoxes', { box1: box1 || '', box2: box2 || '' }) },
   // 电脑软件同步绑定：小程序输入绑定码并同意隐私，把凭据绑定到当前 OpenID
   claimBindCode: function (code, replaceExisting) {
     return call('claimBindCode', { code: code, replaceExisting: !!replaceExisting })

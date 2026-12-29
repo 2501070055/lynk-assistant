@@ -56,15 +56,8 @@ Page({
     // token 失效提醒（与控制台同源）
     credInvalid: false,
     credInvalidDetail: '',
-    // HAR 导入区两个全局展示框（所有人可读，仅管理员可编辑）
-    harBoxes: { box1: '', box2: '', canEdit: false },
-    harBoxEditing: false,
-    harBox1Draft: '',
-    harBox2Draft: '',
-    harBoxSaving: false,
-    // 布局折叠：滑块操作说明、导入说明默认收起
-    smsGuideExpanded: false,
-    harBoxesExpanded: false
+    // 布局折叠：滑块操作说明默认收起
+    smsGuideExpanded: false
   },
 
   onLoad: function () {
@@ -97,13 +90,10 @@ Page({
         configured: false, configMask: null, maskDisplay: '', tokenExpireDisplay: '', sourceLabel: '',
         credInvalid: false, credInvalidDetail: '',
         harText: '', harCharCount: 0, harPreview: null,
-        miniToken: '', miniTokenCount: 0, miniMeta: null, miniCandidates: [],
-        harBoxes: { box1: '', box2: '', canEdit: false },
-        harBoxEditing: false
+        miniToken: '', miniTokenCount: 0, miniMeta: null, miniCandidates: []
       })
       return
     }
-    this.loadHarBoxes()
     this.refreshConfig()
 
     // 读取剪贴板回填的滑块结果（15 分钟内有效）
@@ -666,73 +656,8 @@ Page({
     this.setData({ miniToken: '', miniTokenCount: 0, miniMeta: null, miniCandidates: [] })
   },
 
-  // ================= HAR 导入区两个全局展示框 =================
-  loadHarBoxes: function () {
-    const self = this
-    api.getHarBoxes().then(function (r) {
-      self.setData({ harBoxes: r || { box1: '', box2: '', canEdit: false } })
-    }).catch(function (e) { util.softLoadFail(self, e, 'config') })
-  },
-
-  editHarBoxes: function () {
-    const b = this.data.harBoxes || {}
-    if (!b.canEdit) { wx.showToast({ title: '仅管理员可编辑', icon: 'none' }); return }
-    this.setData({
-      harBoxEditing: true,
-      harBox1Draft: b.box1 || '',
-      harBox2Draft: b.box2 || ''
-    })
-  },
-
-  onHarBox1Input: function (e) { this.setData({ harBox1Draft: e.detail.value || '' }) },
-  onHarBox2Input: function (e) { this.setData({ harBox2Draft: e.detail.value || '' }) },
-
-  cancelHarBoxes: function () {
-    if (this.data.harBoxSaving) return
-    this.setData({ harBoxEditing: false })
-  },
-
-  saveHarBoxes: function () {
-    const self = this
-    const box1 = this.data.harBox1Draft || ''
-    const box2 = this.data.harBox2Draft || ''
-    this.setData({ harBoxSaving: true })
-    api.saveHarBoxes(box1, box2).then(function (r) {
-      self.setData({
-        harBoxSaving: false,
-        harBoxEditing: false,
-        harBoxes: {
-          box1: (r && r.box1) || '',
-          box2: (r && r.box2) || '',
-          canEdit: true
-        }
-      })
-      wx.showToast({ title: '已保存', icon: 'success' })
-    }).catch(function (e) {
-      self.setData({ harBoxSaving: false })
-      wx.showModal({
-        title: '保存失败',
-        content: (e && (e.msg || e.message)) || '请稍后重试',
-        showCancel: false
-      })
-    })
-  },
-
-  copyHarBox2: function () {
-    const text = (this.data.harBoxes && this.data.harBoxes.box2) || ''
-    if (!text) { wx.showToast({ title: '暂无可复制内容', icon: 'none' }); return }
-    wx.setClipboardData({
-      data: text,
-      success: function () { wx.showToast({ title: '已复制', icon: 'success' }) },
-      fail: function () { wx.showToast({ title: '复制失败，请长按内容复制', icon: 'none' }) }
-    })
-  },
-
   toggleSmsGuide: function () {
     this.setData({ smsGuideExpanded: !this.data.smsGuideExpanded })
-  },
-  toggleHarBoxes: function () {
-    this.setData({ harBoxesExpanded: !this.data.harBoxesExpanded })
   },
   quickLogin: function () { app.quickLogin('微信登录与身份识别') }
 })

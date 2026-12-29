@@ -1,6 +1,6 @@
 // app.js — Ly-ZR助手
 const ENV_ID = 'your-cloud-env-id'
-const VERSION = '3.2.32'
+const VERSION = '3.2.33'
 const PRIVACY_CONSENT_KEY = 'lynk_privacy_consent_v1'
 // 隐私声明版本：须与《使用声明与隐私说明》最近更新日期、云函数 PRIVACY_POLICY_VERSION 一致
 const PRIVACY_POLICY_VERSION = '2026-12-24'
