@@ -129,7 +129,8 @@ async function saveMail(oid, event) {
 
   // 普通用户恢复管理员默认发件：清空自有 SMTP 配置，实际发件回落到管理员默认
   if (!admin && m.clearOwnSender === true) {
-    const cleared = { mailUser: '', mailPass: '', smtpHost: 'smtp.qq.com', smtpPort: 465, senderResetAt: Date.now() }
+    // 清空自有发件与 SMTP 字段，避免恢复默认后仍残留上一个邮箱的主机/端口造成误导
+    const cleared = { mailUser: '', mailPass: '', smtpHost: '', smtpPort: 0, senderResetAt: Date.now() }
     await setState(oid, cleared)
     const eff = await resolveMail(oid, Object.assign({}, stOld, cleared))
     return ok({ notifyEmail: eff.notifyEmail, mailUser: eff.mailUser,
@@ -140,6 +141,11 @@ async function saveMail(oid, event) {
   if (!admin && m.saveSenderOnly === true) {
     const own = String(m.mailUser || '').trim()
     if (!/^\S+@\S+\.\S+$/.test(own)) return fail('发件邮箱格式不正确', 'BAD_FROM_EMAIL')
+    const oldOwn = String(stOld.mailUser || '').trim()
+    // 授权码与发件邮箱绑定：更换发件邮箱时必须重新填写授权码
+    if (oldOwn && own !== oldOwn && !String(m.mailPass || '').trim()) {
+      return fail('更换发件邮箱请重新填写授权码', 'NEED_MAIL_PASS')
+    }
     const pass = String(m.mailPass || '').trim() || String(stOld.mailPass || '').trim()
     if (!pass) return fail('请填写发件邮箱授权码', 'NO_MAIL_PASS')
     const patch = {
@@ -204,8 +210,8 @@ async function getMail(oid) {
     hasOwnSender: eff.hasOwnSender,
     fromAdmin: eff.fromAdmin,
     ownMailUser: String(st.mailUser || ''),
-    ownSmtpHost: String(st.smtpHost || 'smtp.qq.com'),
-    ownSmtpPort: Number(st.smtpPort || 465),
+    ownSmtpHost: String(st.smtpHost || ''),
+    ownSmtpPort: Number(st.smtpPort || 0),
     hasOwnPass: !!st.mailPass,
     adminMailReady: !!(def && def.mailUser && def.mailPass),
     isAdmin: !!(await isAdmin(oid))

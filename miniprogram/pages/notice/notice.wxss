@@ -20,7 +20,7 @@
   padding: 2rpx 12rpx; background: var(--brand-soft); border-radius: var(--r-pill);
 }
 .sender-fold-summary {
-  font-size: 20rpx; color: var(--faint); font-weight: 400;
+  font-size: 20rpx; color: var(--faint); font-weight: 400; min-width: 0;
   font-family: var(--font-num); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 

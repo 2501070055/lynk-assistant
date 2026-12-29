@@ -5,6 +5,15 @@ const app = getApp()
 
 function pad2(n) { return n < 10 ? '0' + n : '' + n }
 
+// 发信失败时把 SMTP 英文原文转成可操作的中文提示
+function mailErrorText(e) {
+  const raw = String((e && (e.msg || e.message)) || '')
+  if (/535|Invalid login|Authentication failed|授权码|密码/i.test(raw)) return '发件邮箱或授权码有误'
+  if (/ECONN|ENOTFOUND|ETIMEDOUT|getaddrinfo|socket|connect/i.test(raw)) return 'SMTP 主机或端口有误'
+  if (/recipient|收件人/i.test(raw)) return '接收邮箱有误'
+  return raw || '发送失败'
+}
+
 Page({
   data: {
     logged: false,
@@ -23,9 +32,10 @@ Page({
     adminMailReady: false,
     // 普通用户自有发件配置（留空表示继续用管理员默认；授权码不回显明文）
     ownMailUser: '',
+    savedOwnMailUser: '', // 云端已存的自有发件邮箱，用于识别「更换邮箱」
     ownMailPass: '',
-    ownSmtpHost: 'smtp.qq.com',
-    ownSmtpPort: '465',
+    ownSmtpHost: '',
+    ownSmtpPort: '',
     hasOwnPass: false,
     senderSaving: false,
     restoringSender: false,
@@ -75,7 +85,7 @@ Page({
         notifyEmail: '', mailUser: '', mailPass: '', smtpHost: 'smtp.qq.com', smtpPort: '465',
         hasMailPass: false, mailConfigured: false,
         isAdmin: false, hasOwnSender: false, mailFromAdmin: false, adminMailReady: false,
-        ownMailUser: '', ownMailPass: '', ownSmtpHost: 'smtp.qq.com', ownSmtpPort: '465',
+        ownMailUser: '', savedOwnMailUser: '', ownMailPass: '', ownSmtpHost: '', ownSmtpPort: '',
         hasOwnPass: false, senderSaving: false, restoringSender: false,
         notifyOnScheduleBatch: false, lastBatchMailAt: '',
         schedule: { enabled: false, hour: 8, minute: 0, shareEnabled: false, shareHour: 9, shareMinute: 0,
@@ -105,8 +115,9 @@ Page({
         mailFromAdmin: !!r.fromAdmin,
         adminMailReady: !!r.adminMailReady,
         ownMailUser: r.ownMailUser || '',
-        ownSmtpHost: r.ownSmtpHost || 'smtp.qq.com',
-        ownSmtpPort: String(r.ownSmtpPort || 465),
+        savedOwnMailUser: r.ownMailUser || '',
+        ownSmtpHost: r.ownSmtpHost || '',
+        ownSmtpPort: r.ownSmtpPort ? String(r.ownSmtpPort) : '',
         hasOwnPass: !!r.hasOwnPass,
         mailPass: '',
         ownMailPass: ''
@@ -238,8 +249,9 @@ Page({
         mailFromAdmin: !!r.fromAdmin,
         adminMailReady: !!r.adminMailReady,
         ownMailUser: r.ownMailUser || '',
-        ownSmtpHost: r.ownSmtpHost || 'smtp.qq.com',
-        ownSmtpPort: String(r.ownSmtpPort || 465),
+        savedOwnMailUser: r.ownMailUser || '',
+        ownSmtpHost: r.ownSmtpHost || '',
+        ownSmtpPort: r.ownSmtpPort ? String(r.ownSmtpPort) : '',
         hasOwnPass: !!r.hasOwnPass,
         ownMailPass: ''
       })
@@ -255,17 +267,20 @@ Page({
     if (!/^\S+@\S+\.\S+$/.test(own)) {
       wx.showToast({ title: '请输入正确的发件邮箱', icon: 'none' }); return
     }
-    if (!String(d.ownMailPass || '').trim() && !d.hasOwnPass) {
-      wx.showToast({ title: '请输入发件邮箱授权码', icon: 'none' }); return
+    const passInput = String(d.ownMailPass || '').trim()
+    const changed = !!d.savedOwnMailUser && own !== d.savedOwnMailUser
+    // 授权码与发件邮箱绑定，换邮箱时必须重填，避免保存成功却发不出邮件
+    if (!passInput && (!d.hasOwnPass || changed)) {
+      wx.showToast({ title: changed ? '更换邮箱请重填授权码' : '请输入发件邮箱授权码', icon: 'none' }); return
     }
     const self = this
+    this.setData({ senderSaving: true })
     app.requestPrivacyConsent('邮箱通知与 SMTP 授权码保存').then(function (ok) {
-      if (!ok) return
-      self.setData({ senderSaving: true })
+      if (!ok) { self.setData({ senderSaving: false }); return }
       api.saveMail({
         saveSenderOnly: true,
         mailUser: own,
-        mailPass: d.ownMailPass,
+        mailPass: passInput,
         smtpHost: (d.ownSmtpHost || 'smtp.qq.com').trim(),
         smtpPort: Number(d.ownSmtpPort || 465)
       }).then(function () {
@@ -319,7 +334,7 @@ Page({
         wx.hideLoading(); wx.showToast({ title: '测试邮件已发送', icon: 'success' })
       }).catch(function (e) {
         self.setData({ mailTesting: false })
-        wx.hideLoading(); wx.showToast({ title: (e && (e.msg || e.message)) || '发送失败', icon: 'none' })
+        wx.hideLoading(); wx.showToast({ title: mailErrorText(e), icon: 'none' })
       })
     })
   },
