@@ -59,7 +59,6 @@ Page({
   data: {
     splashShow: false,
     logged: false,
-    guestLoginCollapsed: false,
     loading: false,
     signing: false,
     configured: false,
@@ -208,20 +207,9 @@ Page({
     }).catch(function () {})
   },
 
-  // 「暂不登录，先浏览」：收起登录卡并回到公告，不退出、不弹窗
-  stayGuest: function () {
-    this.setData({ guestLoginCollapsed: true })
-    try { wx.pageScrollTo({ selector: '.notice-card', duration: 250, fail: function () {} }) } catch (e) {}
-  },
-
   refresh: function (opts) {
     const logged = !!(app.globalData && app.globalData.logged)
-    const wasLogged = !!this.data.logged
     this.setData({ logged: logged })
-    if (wasLogged && !logged) {
-      // 退出登录后回到游客态：恢复完整登录引导卡
-      this.setData({ guestLoginCollapsed: false })
-    }
     if (!logged) {
       // 未登录/退出登录：清空个人查询数据并清理缓存，仅保留游客可浏览的公告与群号
       if (this._dashCache) this._dashCache.invalidate()
@@ -841,6 +829,5 @@ Page({
   },
 
   goConfig: function () { wx.switchTab({ url: '/pages/config/config' }) },
-  quickLogin: function () { app.quickLogin('微信登录与身份识别') },
   goMine: function () { wx.switchTab({ url: '/pages/mine/mine' }) }
 })

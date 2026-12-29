@@ -54,28 +54,12 @@
       </view>
     </view>
 
-    <!-- 使用流程 -->
+    <!-- 使用流程：首页纯浏览，不出现登录或授权入口 -->
     <view class="card offset-l">
       <view class="card-title">使用流程</view>
-      <view class="guest-step"><text class="guest-step-num">1</text><text>微信登录，用于识别你的身份</text></view>
+      <view class="guest-step"><text class="guest-step-num">1</text><text>浏览公告、群号与功能介绍</text></view>
       <view class="guest-step"><text class="guest-step-num">2</text><text>在「账号」页配置领克账号</text></view>
       <view class="guest-step"><text class="guest-step-num">3</text><text>在控制台设定定时任务</text></view>
-    </view>
-
-    <!-- 自主登录：可取消，点「暂不登录」收起而不退出 -->
-    <view class="card">
-      <block wx:if="{{!guestLoginCollapsed}}">
-        <view class="card-title">开始使用</view>
-        <view class="card-sub">仅用微信身份标识隔离数据，不获取微信手机号、头像、昵称</view>
-        <view class="btn-row">
-          <button class="btn btn-primary" bindtap="quickLogin">微信登录</button>
-          <button class="btn btn-default" bindtap="stayGuest">暂不登录，先浏览</button>
-        </view>
-      </block>
-      <view wx:else class="row-between">
-        <text class="card-sub" style="margin:0">浏览模式 · 登录后可管理个人任务</text>
-        <text class="ant-link" bindtap="quickLogin">微信登录</text>
-      </view>
     </view>
   </block>
 
