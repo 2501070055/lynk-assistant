@@ -169,9 +169,9 @@ function authLowPatch(r) {
 
 // 每日任务（分享 / 打卡 / 评论）状态记录 → 一行简述与完成态
 const DAILY_TASK_STATUS = {
-  share: { taskKey: 'shareTask', textKey: 'shareText', doneKey: 'shareDone', unit: '积分', verb: '分享', defText: '完成后可获得 Co 积分', metaField: 'title' },
-  partner: { taskKey: 'partnerTask', textKey: 'partnerText', doneKey: 'partnerDone', unit: '能量体', verb: '打卡', defText: '完成后可获得能量体', metaField: 'storeName' },
-  comment: { taskKey: 'commentTask', textKey: 'commentText', doneKey: 'commentDone', unit: '能量体', verb: '评论', defText: '完成后可能获得能量体', metaField: 'title' }
+  share: { taskKey: 'shareTask', textKey: 'shareText', doneKey: 'shareDone', unit: '积分', verb: '分享', defText: '可得 Co 积分', metaField: 'title' },
+  partner: { taskKey: 'partnerTask', textKey: 'partnerText', doneKey: 'partnerDone', unit: '能量体', verb: '打卡', defText: '可得能量体', metaField: 'storeName' },
+  comment: { taskKey: 'commentTask', textKey: 'commentText', doneKey: 'commentDone', unit: '能量体', verb: '评论', defText: '可能得能量体', metaField: 'title' }
 }
 function taskStatusPatch(kind, t) {
   const meta = DAILY_TASK_STATUS[kind] || DAILY_TASK_STATUS.share
@@ -196,7 +196,7 @@ function taskStatusPatch(kind, t) {
 
 // 最近补签记录 → 一行简述
 function supplementStatusPatch(t) {
-  const defText = '自动补签最近漏签的一天（消耗 1 张补签卡）'
+  const defText = '补最近漏签（耗 1 张卡）'
   if (!t || !t.at) return { supplementTask: {}, supplementText: defText }
   let text
   if (t.ok) {
@@ -210,7 +210,7 @@ function supplementStatusPatch(t) {
 
 // 最近领券记录 → 一行简述
 function couponStatusPatch(t) {
-  const defText = '仅领取免费券，自动跳过 Co 积分券'
+  const defText = '仅领免费券，跳过积分券'
   if (!t || !t.at) return { couponTask: {}, couponText: defText }
   let text
   if (t.ok) {
@@ -449,11 +449,11 @@ function emptyStatePatch() {
     levelName: '—', growth: '—', tasks: [], warnings: [],
     displayName: '', fetchedAt: '', queryVia: '', tip: '',
     latestMissed: '', latestMissedText: '', missedCount: 0, supplementing: false,
-    supplementText: '自动补签最近漏签的一天（消耗 1 张补签卡）', supplementTask: {},
-    couponClaiming: false, couponText: '仅领取免费券，自动跳过 Co 积分券', couponTask: {},
-    sharing: false, shareText: '完成后可获得 Co 积分', shareTask: {},
-    partnering: false, partnerText: '完成后可获得能量体', partnerTask: {},
-    commenting: false, commentText: '完成后可能获得能量体', commentTask: {},
+    supplementText: '补最近漏签（耗 1 张卡）', supplementTask: {},
+    couponClaiming: false, couponText: '仅领免费券，跳过积分券', couponTask: {},
+    sharing: false, shareText: '可得 Co 积分', shareTask: {},
+    partnering: false, partnerText: '可得能量体', partnerTask: {},
+    commenting: false, commentText: '可能得能量体', commentTask: {},
     schedule: Object.assign({}, DEFAULT_SCHEDULE),
     scheduleItems: [],
     scheduleText: '未开启', scheduleTime: '08:00', shareScheduleTime: '09:00', partnerScheduleTime: '10:00',

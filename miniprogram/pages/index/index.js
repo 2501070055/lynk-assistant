@@ -83,23 +83,23 @@ Page({
     latestMissedText: '',
     missedCount: 0,
     supplementing: false,
-    supplementText: '自动补签最近漏签的一天（消耗 1 张补签卡）',
+    supplementText: '补最近漏签（耗 1 张卡）',
     supplementTask: {},
     // 领券中心一键领取（每日任务）
     couponClaiming: false,
-    couponText: '仅领取免费券，自动跳过 Co 积分券',
+    couponText: '仅领免费券，跳过积分券',
     couponTask: {},
     // 文章分享（每日任务）
     sharing: false,
-    shareText: '完成后可获得 Co 积分',
+    shareText: '可得 Co 积分',
     shareTask: {},
     // 领地伙伴打卡（每日任务，到账为能量体 +2）
     partnering: false,
-    partnerText: '完成后可获得能量体',
+    partnerText: '可得能量体',
     partnerTask: {},
     // 文章评论（每日任务，评论加精可能 +2 能量体）
     commenting: false,
-    commentText: '完成后可能获得能量体',
+    commentText: '可能得能量体',
     commentTask: {},
     // 每日任务行（components/task-row 数据源，由 buildTaskRows 计算）
     taskRows: [],
@@ -216,7 +216,12 @@ Page({
 
   refresh: function (opts) {
     const logged = !!(app.globalData && app.globalData.logged)
+    const wasLogged = !!this.data.logged
     this.setData({ logged: logged })
+    if (wasLogged && !logged) {
+      // 退出登录后回到游客态：恢复完整登录引导卡
+      this.setData({ guestLoginCollapsed: false })
+    }
     if (!logged) {
       // 未登录/退出登录：清空个人查询数据并清理缓存，仅保留游客可浏览的公告与群号
       if (this._dashCache) this._dashCache.invalidate()
