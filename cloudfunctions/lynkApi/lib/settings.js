@@ -220,7 +220,7 @@ async function getMail(oid) {
 
 async function sendTestMail(oid) {
   const eff = await resolveMail(oid)
-  return ok(await sendMail(eff, 'Ly-ZR助手 · 测试邮件', '收到这封邮件，说明接收邮箱配置成功。\n时间：' + bjDateTimeStr()))
+  return ok(await sendMail(eff, 'ZRUI助手 · 测试邮件', '收到这封邮件，说明接收邮箱配置成功。\n时间：' + bjDateTimeStr()))
 }
 
 // ---------- 定时任务开关与时间（签到/分享/打卡/评论/补签/领券各自独立） ----------

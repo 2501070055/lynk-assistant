@@ -78,7 +78,7 @@
 
   <view class="card">
     <view class="card-title">关于</view>
-    <view class="ant-kv"><text class="ant-kv-k">应用</text><text class="ant-kv-v">Ly-ZR助手</text></view>
+    <view class="ant-kv"><text class="ant-kv-k">应用</text><text class="ant-kv-v">ZRUI助手</text></view>
     <view class="ant-kv"><text class="ant-kv-k">版本</text><text class="ant-kv-v">v{{version}}</text></view>
     <view class="ant-kv"><text class="ant-kv-k">数据存储</text><text class="ant-kv-v">微信云开发（按微信身份隔离）</text></view>
   </view>

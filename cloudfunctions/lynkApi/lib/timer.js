@@ -38,7 +38,7 @@ module.exports = function createTimer(ctx) {
 async function sendScheduleBatchMail(oid, status, tasks, isUpdate) {
   const st = await getState(oid) || {}
   const now = Date.now()
-  const subject = 'Ly-ZR助手 · 定时任务合集报告' + (isUpdate ? '（领地打卡补跑更新）' : '') + ' · ' + bjDateStr(now)
+  const subject = 'ZRUI助手 · 定时任务合集报告' + (isUpdate ? '（领地打卡补跑更新）' : '') + ' · ' + bjDateStr(now)
   const eff = await resolveMail(oid, st)
   const m = await sendMail(eff, subject, scheduleBatchMailText(status, tasks, st.batchMailInclude, isUpdate))
   await setState(oid, { lastBatchMailAt: now, notifyEmailUsed: m.to })
@@ -85,10 +85,10 @@ async function checkAuthLowNotice(oid, pre) {
   if (st.lastAuthLowNoticeDay === today) {
     return Object.assign({ low: true, remainingDays: v.remainingDays, mailConfigured: true, sent: false, skipped: true, reason: '今日已提醒过' }, credBits)
   }
-  const subject = 'Ly-ZR助手 · 授权即将到期（剩 ' + v.remainingDays + ' 天）'
+  const subject = 'ZRUI助手 · 授权即将到期（剩 ' + v.remainingDays + ' 天）'
   const body = [
     '你好，',
-    '你当前 Ly-ZR助手 的授权剩余 ' + v.remainingDays + ' 天（到期时间：' + bjDateTimeStr(v.expireAt) + '）。',
+    '你当前 ZRUI助手 的授权剩余 ' + v.remainingDays + ' 天（到期时间：' + bjDateTimeStr(v.expireAt) + '）。',
     '其中免费 ' + v.freeDays + ' 天、管理员授权 ' + v.grantedDays + ' 天、看广告获得 ' + v.adDays + ' 天（免费与广告天数会一直保留）。',
     '',
     '不足 3 天时请尽快到「我的」页申请授权，或观看 15 秒激励视频广告 +' + AD_REWARD_DAYS + ' 天（每天最多 ' + AD_DAILY_LIMIT + ' 次），以免影响每日任务（签到/分享/打卡/评论/补签/领券）与定时任务。',

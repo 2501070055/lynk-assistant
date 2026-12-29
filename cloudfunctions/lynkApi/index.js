@@ -1,4 +1,4 @@
-// cloudfunctions/lynkApi/index.js — Ly-ZR助手核心云函数（v2 短信登录版）
+// cloudfunctions/lynkApi/index.js — ZRUI助手核心云函数（v2 短信登录版）
 // 接口与签名逻辑全部来自 lynk.js（移植自 lynk_all_in_one.py）。
 // 主流程：配置页短信验证码登录 → 控制台查状态/签到 → 定时签到 → 邮件推送状态。
 const cloud = require('wx-server-sdk')

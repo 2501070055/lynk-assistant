@@ -40,7 +40,7 @@ function scheduleBatchMailText(status, tasks, include, isUpdate) {
   const inc = include || {}
   const show = function (k) { return inc[k] !== false }
   const lines = [
-    'Ly-ZR助手 · 定时任务合集报告' + (isUpdate ? '（领地打卡补跑更新）' : ''),
+    'ZRUI助手 · 定时任务合集报告' + (isUpdate ? '（领地打卡补跑更新）' : ''),
     '生成时间：' + bjDateTimeStr()
   ]
   if (isUpdate) lines.push('说明：领克官方活动恢复后已补跑领地打卡，本邮件为当日最终结果更新版')
