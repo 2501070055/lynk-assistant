@@ -21,6 +21,14 @@ Page({
     hasOwnSender: false,
     mailFromAdmin: false,
     adminMailReady: false,
+    // 普通用户自有发件配置（留空表示继续用管理员默认；授权码不回显明文）
+    ownMailUser: '',
+    ownMailPass: '',
+    ownSmtpHost: 'smtp.qq.com',
+    ownSmtpPort: '465',
+    hasOwnPass: false,
+    senderSaving: false,
+    restoringSender: false,
     saving: false,
     // 定时任务合集监听（默认关闭）：4 个定时任务不单独发邮件，统一汇总成一封
     notifyOnScheduleBatch: false,
@@ -67,6 +75,8 @@ Page({
         notifyEmail: '', mailUser: '', mailPass: '', smtpHost: 'smtp.qq.com', smtpPort: '465',
         hasMailPass: false, mailConfigured: false,
         isAdmin: false, hasOwnSender: false, mailFromAdmin: false, adminMailReady: false,
+        ownMailUser: '', ownMailPass: '', ownSmtpHost: 'smtp.qq.com', ownSmtpPort: '465',
+        hasOwnPass: false, senderSaving: false, restoringSender: false,
         notifyOnScheduleBatch: false, lastBatchMailAt: '',
         schedule: { enabled: false, hour: 8, minute: 0, shareEnabled: false, shareHour: 9, shareMinute: 0,
           partnerEnabled: false, partnerHour: 10, partnerMinute: 0, commentEnabled: false, commentHour: 11, commentMinute: 0,
@@ -94,7 +104,12 @@ Page({
         hasOwnSender: !!r.hasOwnSender,
         mailFromAdmin: !!r.fromAdmin,
         adminMailReady: !!r.adminMailReady,
-        mailPass: ''
+        ownMailUser: r.ownMailUser || '',
+        ownSmtpHost: r.ownSmtpHost || 'smtp.qq.com',
+        ownSmtpPort: String(r.ownSmtpPort || 465),
+        hasOwnPass: !!r.hasOwnPass,
+        mailPass: '',
+        ownMailPass: ''
       })
     }).catch(function (e) { util.softLoadFail(self, e, 'notice') })
     // 读取定时任务合集监听开关
@@ -137,7 +152,7 @@ Page({
     } else if (d.hasOwnSender || d.adminMailReady) {
       title = '请先在上方设置并保存接收邮箱'
     } else {
-      title = '管理员尚未配置发件邮箱，请稍后再试'
+      title = '管理员尚未配置发件邮箱，可展开自行配置'
     }
     wx.showToast({ title: title, icon: 'none' })
     return false
@@ -161,7 +176,7 @@ Page({
     if (!/^\S+@\S+\.\S+$/.test((d.notifyEmail || '').trim())) {
       wx.showToast({ title: '请输入正确的接收邮箱', icon: 'none' }); return
     }
-    // 普通用户只需设置接收邮箱，发件配置默认继承管理员；管理员负责维护全局默认发件邮箱
+    // 接收邮箱保存不影响发件配置：普通用户默认继承管理员发件，可在下方单独配置自有发件
     if (d.isAdmin) {
       if (!String(d.mailUser || '').trim()) {
         wx.showToast({ title: '请先展开发件邮箱配置', icon: 'none' }); return
@@ -201,9 +216,90 @@ Page({
         mailPass: ''
       })
       wx.showToast({ title: d.isAdmin ? '邮箱配置已保存' : '接收邮箱已保存', icon: 'success' })
+      self._syncMail()
     }).catch(function (e) {
       self.setData({ saving: false })
       wx.showToast({ title: (e && (e.msg || e.message)) || '保存失败', icon: 'none' })
+    })
+  },
+
+  // 静默刷新邮件状态（自有发件、管理员默认、生效发件人均以云端为准）
+  _syncMail: function () {
+    const self = this
+    api.getMail().then(function (r) {
+      if (!r) return
+      self.setData({
+        mailUser: r.mailUser || '',
+        smtpHost: r.smtpHost || 'smtp.qq.com',
+        smtpPort: String(r.smtpPort || 465),
+        hasMailPass: !!r.hasMailPass,
+        mailConfigured: !!(r.notifyEmail && r.mailUser && r.hasMailPass),
+        hasOwnSender: !!r.hasOwnSender,
+        mailFromAdmin: !!r.fromAdmin,
+        adminMailReady: !!r.adminMailReady,
+        ownMailUser: r.ownMailUser || '',
+        ownSmtpHost: r.ownSmtpHost || 'smtp.qq.com',
+        ownSmtpPort: String(r.ownSmtpPort || 465),
+        hasOwnPass: !!r.hasOwnPass,
+        ownMailPass: ''
+      })
+    }).catch(function () {})
+  },
+
+  // 普通用户保存/修改自有发件邮箱；留空授权码表示沿用已保存授权码
+  saveOwnSender: function () {
+    if (!this.requireLogin()) return
+    if (this.data.isAdmin || this.data.senderSaving) return
+    const d = this.data
+    const own = String(d.ownMailUser || '').trim()
+    if (!/^\S+@\S+\.\S+$/.test(own)) {
+      wx.showToast({ title: '请输入正确的发件邮箱', icon: 'none' }); return
+    }
+    if (!String(d.ownMailPass || '').trim() && !d.hasOwnPass) {
+      wx.showToast({ title: '请输入发件邮箱授权码', icon: 'none' }); return
+    }
+    const self = this
+    app.requestPrivacyConsent('邮箱通知与 SMTP 授权码保存').then(function (ok) {
+      if (!ok) return
+      self.setData({ senderSaving: true })
+      api.saveMail({
+        saveSenderOnly: true,
+        mailUser: own,
+        mailPass: d.ownMailPass,
+        smtpHost: (d.ownSmtpHost || 'smtp.qq.com').trim(),
+        smtpPort: Number(d.ownSmtpPort || 465)
+      }).then(function () {
+        self.setData({ senderSaving: false })
+        wx.showToast({ title: '发件邮箱已保存', icon: 'success' })
+        self._syncMail()
+      }).catch(function (e) {
+        self.setData({ senderSaving: false })
+        wx.showToast({ title: (e && (e.msg || e.message)) || '保存失败', icon: 'none' })
+      })
+    })
+  },
+
+  // 普通用户恢复使用管理员默认发件邮箱
+  restoreDefaultSender: function () {
+    if (!this.requireLogin()) return
+    if (this.data.isAdmin || !this.data.hasOwnSender || this.data.restoringSender) return
+    const self = this
+    wx.showModal({
+      title: '恢复管理员默认',
+      content: '将清除你自己的发件邮箱配置，之后使用管理员默认发件；接收邮箱不变。',
+      confirmText: '恢复默认',
+      success: function (res) {
+        if (!res.confirm) return
+        self.setData({ restoringSender: true })
+        api.saveMail({ clearOwnSender: true }).then(function () {
+          self.setData({ restoringSender: false })
+          wx.showToast({ title: '已恢复管理员默认发件', icon: 'success' })
+          self._syncMail()
+        }).catch(function (e) {
+          self.setData({ restoringSender: false })
+          wx.showToast({ title: (e && (e.msg || e.message)) || '恢复失败', icon: 'none' })
+        })
+      }
     })
   },
 

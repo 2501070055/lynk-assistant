@@ -120,13 +120,58 @@ async function saveHarBoxes(oid, box1, box2) {
 // ---------- 通知邮箱 ----------
 // 发件邮箱默认采用管理员配置：
 // - 管理员保存 SMTP 配置作为全局默认发件源；
-// - 普通用户只需设置接收邮箱，未配置发件时自动继承管理员默认，线上已配置自有发件的不改动。
+// - 普通用户未配置自有发件时继承管理员默认，也可自行保存自有发件（含授权码）覆盖，
+//   并可一键恢复管理员默认；接收邮箱（notifyEmail）始终取成员本人。
 async function saveMail(oid, event) {
   const m = (event && event.mail) || {}
+  const admin = await isAdmin(oid)
+  const stOld = await getState(oid) || {}
+
+  // 普通用户恢复管理员默认发件：清空自有 SMTP 配置，实际发件回落到管理员默认
+  if (!admin && m.clearOwnSender === true) {
+    const cleared = { mailUser: '', mailPass: '', smtpHost: 'smtp.qq.com', smtpPort: 465, senderResetAt: Date.now() }
+    await setState(oid, cleared)
+    const eff = await resolveMail(oid, Object.assign({}, stOld, cleared))
+    return ok({ notifyEmail: eff.notifyEmail, mailUser: eff.mailUser,
+      fromAdmin: eff.fromAdmin, hasOwnSender: eff.hasOwnSender, isAdmin: false })
+  }
+
+  // 普通用户单独保存自有发件配置：不改接收邮箱
+  if (!admin && m.saveSenderOnly === true) {
+    const own = String(m.mailUser || '').trim()
+    if (!/^\S+@\S+\.\S+$/.test(own)) return fail('发件邮箱格式不正确', 'BAD_FROM_EMAIL')
+    const pass = String(m.mailPass || '').trim() || String(stOld.mailPass || '').trim()
+    if (!pass) return fail('请填写发件邮箱授权码', 'NO_MAIL_PASS')
+    const patch = {
+      mailUser: own, mailPass: pass,
+      smtpHost: String(m.smtpHost || stOld.smtpHost || 'smtp.qq.com').trim() || 'smtp.qq.com',
+      smtpPort: Number(m.smtpPort || stOld.smtpPort || 465) || 465,
+      mailUpdatedAt: Date.now()
+    }
+    await setState(oid, patch)
+    const eff = await resolveMail(oid, Object.assign({}, stOld, patch))
+    return ok({ notifyEmail: eff.notifyEmail, mailUser: eff.mailUser,
+      fromAdmin: eff.fromAdmin, hasOwnSender: eff.hasOwnSender, isAdmin: false })
+  }
+
   const notify = String(m.notifyEmail || '').trim()
   if (!/^\S+@\S+\.\S+$/.test(notify)) return fail('接收邮箱格式不正确', 'BAD_EMAIL')
-  if (!(await isAdmin(oid))) {
-    await setState(oid, { notifyEmail: notify })
+  if (!admin) {
+    // 兼容老契约：仅当尚无自有发件或传入发件与已存一致时才写入，避免只改接收邮箱覆盖已有自有配置
+    const from = String(m.mailUser || '').trim()
+    const oldFrom = String(stOld.mailUser || '').trim()
+    if (from && (!oldFrom || from === oldFrom)) {
+      const pass = String(m.mailPass || '').trim() || String(stOld.mailPass || '').trim()
+      if (!pass) return fail('请填写发件邮箱授权码', 'NO_MAIL_PASS')
+      await setState(oid, {
+        notifyEmail: notify, mailUser: from, mailPass: pass,
+        smtpHost: String(m.smtpHost || stOld.smtpHost || 'smtp.qq.com').trim() || 'smtp.qq.com',
+        smtpPort: Number(m.smtpPort || stOld.smtpPort || 465) || 465,
+        mailUpdatedAt: Date.now()
+      })
+    } else {
+      await setState(oid, { notifyEmail: notify })
+    }
     const eff = await resolveMail(oid)
     return ok({ notifyEmail: notify, mailUser: eff.mailUser,
       fromAdmin: eff.fromAdmin, hasOwnSender: eff.hasOwnSender, isAdmin: false })
@@ -134,7 +179,6 @@ async function saveMail(oid, event) {
   const from = String(m.mailUser || '').trim()
   if (!/^\S+@\S+\.\S+$/.test(from)) return fail('发件邮箱格式不正确', 'BAD_FROM_EMAIL')
   // 已保存过授权码时留空表示「不修改」，沿用云端已存授权码；首次配置必须填写
-  const stOld = await getState(oid) || {}
   const pass = String(m.mailPass || '').trim() || String(stOld.mailPass || '').trim()
   if (!pass) return fail('请填写发件邮箱授权码', 'NO_MAIL_PASS')
   await setState(oid, {
@@ -159,6 +203,10 @@ async function getMail(oid) {
     hasMailPass: !!eff.mailPass,
     hasOwnSender: eff.hasOwnSender,
     fromAdmin: eff.fromAdmin,
+    ownMailUser: String(st.mailUser || ''),
+    ownSmtpHost: String(st.smtpHost || 'smtp.qq.com'),
+    ownSmtpPort: Number(st.smtpPort || 465),
+    hasOwnPass: !!st.mailPass,
     adminMailReady: !!(def && def.mailUser && def.mailPass),
     isAdmin: !!(await isAdmin(oid))
   })
