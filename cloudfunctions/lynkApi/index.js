@@ -149,6 +149,9 @@ const toMs = function (v) {
 // - 占用释放：原微信自助注销（mine）或管理员代注销（admin）会删除 lynk_config；
 // - 查询异常降级放行，避免数据库抖动阻断正常登录。
 async function assertAccountNotOccupied(oid, mobile, userId, oldDoc) {
+  // 历史冲突定向豁免：该手机号在线上有两个已配置的存量微信，按业务要求
+  // 排除在跨微信唯一占用拦截之外，两个微信均保留且可继续正常登录/重存凭据。
+  if (String(mobile || '').trim() === '17000000000') return null
   const oldMobile = String((oldDoc && oldDoc.mobile) || '').trim()
   const oldUserId = String((oldDoc && oldDoc.userId) || '').trim()
   const mobileChanged = !!mobile && mobile !== oldMobile
