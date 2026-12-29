@@ -31,7 +31,8 @@ async function isAdmin(oid) {
 }
 
 async function getAuthDoc(oid) {
-  const r = await db.collection(C_AUTH).where({ uid: oid }).limit(1).get()
+  // 按最近更新取一条，兼容历史并发产生的重复文档
+  const r = await db.collection(C_AUTH).where({ uid: oid }).orderBy('updatedAt', 'desc').limit(1).get()
   return (r.data && r.data[0]) || null
 }
 
@@ -52,6 +53,8 @@ async function ensureAuth(oid) {
   const now = Date.now()
   const expire = now + FREE_DAYS * DAY_MS
   const data = {
+    // 固定 _id 保证并发首次进入时幂等，不会为同一用户写出两条授权文档
+    _id: 'auth_' + oid,
     uid: oid,
     mobile: (cfg && cfg.mobile) || '',
     firstSeenAt: now,
@@ -72,10 +75,11 @@ async function ensureAuth(oid) {
   try {
     await db.collection(C_AUTH).add({ data: data })
     doc = data
+    // 仅真正新建成功时写免费试用日志，避免并发重复发日志
+    await addAuthLog(oid, data.mobile, 'free', FREE_DAYS, 'system', '新用户免费试用 ' + FREE_DAYS + ' 天')
   } catch (e) {
     doc = await getAuthDoc(oid) || data
   }
-  await addAuthLog(oid, data.mobile, 'free', FREE_DAYS, 'system', '新用户免费试用 ' + FREE_DAYS + ' 天')
   return doc
 }
 
@@ -261,8 +265,15 @@ async function adminListAuth(oid, suffix) {
     if (id && credInvalidActive(s)) invalidByOid[id] = true
   })
   const sf = mobileSuffix(suffix)
-  // 已注销用户的授权文档仅作匿名留存（deletedAt 标记，手机号/申请信息已清空），不再出现在授权列表
-  let users = (r.data || []).filter(function (u) { return !!u.uid && !u.deletedAt })
+  // 已注销用户的授权文档仅作匿名留存（deletedAt 标记，手机号/申请信息已清空），不再出现在授权列表；
+  // 历史并发可能产生同 uid 多条，按 uid 取最近更新的一条，避免同一用户在列表出现两行。
+  const byUid = {}
+  ;(r.data || []).forEach(function (u) {
+    if (!u.uid || u.deletedAt) return
+    const prev = byUid[u.uid]
+    if (!prev || Number(u.updatedAt || 0) > Number(prev.updatedAt || 0)) byUid[u.uid] = u
+  })
+  let users = Object.keys(byUid).map(function (k) { return byUid[k] })
   users = users.map(function (u) {
     if (!u.mobile) {
       const fromCfg = mobileByOid[u.uid]
@@ -565,8 +576,7 @@ async function adminGrant(oid, target, kind, days) {
   if (!(await isAdmin(oid))) return fail('仅管理员可用', 'NO_PERMISSION')
   target = String(target || '')
   if (!target) return fail('缺少目标用户', 'NO_TARGET')
-  const r = await db.collection(C_AUTH).where({ uid: target }).limit(1).get()
-  const u = r.data && r.data[0]
+  const u = await getAuthDoc(target)
   if (!u) return fail('未找到该用户', 'NO_USER')
   const now = Date.now()
   let want = Math.round(Number(days) || 0)

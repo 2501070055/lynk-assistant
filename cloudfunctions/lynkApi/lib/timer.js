@@ -159,7 +159,13 @@ async function runAuthLowNotices() {
   const bjLow = new Date(Date.now() + 8 * 3600000)
   if (!(bjLow.getUTCHours() === 9 && bjLow.getUTCMinutes() < 10)) return out
   const authRes = await fetchAll(C_AUTH)
-  const auths = authRes.data || []
+  const authByUid = {}
+  ;(authRes.data || []).forEach(function (a) {
+    if (!a.uid) return
+    const prev = authByUid[a.uid]
+    if (!prev || Number(a.updatedAt || 0) > Number(prev.updatedAt || 0)) authByUid[a.uid] = a
+  })
+  const auths = Object.keys(authByUid).map(function (k) { return authByUid[k] })
   log.info('[timer] auth count', auths.length)
   const stateMap = await loadStateCache()
   const today = bjDateStr()
