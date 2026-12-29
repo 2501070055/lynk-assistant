@@ -9,11 +9,14 @@
     </view>
   </view>
 
-  <view wx:if="{{!logged}}" class="card offset-l ant-empty-login">
-    <view class="ant-empty-icon"></view>
-    <view class="card-title">请先完成微信登录</view>
-    <view class="card-sub" style="text-align:center">登录后可查看任务历史</view>
-    <button class="btn btn-primary btn-block" style="margin-top:28rpx" bindtap="quickLogin">微信登录</button>
+  <view wx:if="{{!logged}}" class="card offset-l">
+    <view class="card-title">任务历史</view>
+    <view class="card-sub">登录后查看最近 30 条签到、分享、打卡、评论、补签与领券记录，按分类展开</view>
+    <view class="hint">可先返回控制台浏览公告与功能介绍</view>
+    <view class="btn-row">
+      <button class="btn btn-primary" bindtap="quickLogin">微信登录</button>
+      <button class="btn btn-default" bindtap="goConsole">暂不登录</button>
+    </view>
   </view>
 
   <block wx:else>

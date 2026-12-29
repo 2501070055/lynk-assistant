@@ -12,12 +12,15 @@
     </view>
   </view>
 
-  <!-- 微信登录门禁：未登录不显示任何数据与操作 -->
-  <view wx:if="{{!logged}}" class="card offset-l ant-empty-login">
-    <view class="ant-empty-icon"></view>
-    <view class="card-title">请先完成微信登录</view>
-    <view class="card-sub" style="text-align:center">登录后可设置接收邮箱</view>
-    <button class="btn btn-primary btn-block" style="margin-top:28rpx" bindtap="quickLogin">微信登录</button>
+  <!-- 未登录：展示功能说明，登录完全自主 -->
+  <view wx:if="{{!logged}}" class="card offset-l">
+    <view class="card-title">接收任务邮件</view>
+    <view class="card-sub">登录后填写接收邮箱，接收每日任务汇总与异常提醒；管理员可统一配置默认发件邮箱</view>
+    <view class="hint">可先返回控制台浏览公告与功能介绍</view>
+    <view class="btn-row">
+      <button class="btn btn-primary" bindtap="quickLogin">微信登录</button>
+      <button class="btn btn-default" bindtap="goConsole">暂不登录</button>
+    </view>
   </view>
 
   <block wx:if="{{logged}}">

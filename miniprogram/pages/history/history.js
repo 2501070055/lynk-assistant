@@ -71,6 +71,7 @@ Page({
   },
 
   quickLogin: function () { app.quickLogin('微信登录与身份识别') },
+  goConsole: function () { wx.switchTab({ url: '/pages/index/index' }) },
   goHome: function () {
     wx.switchTab({ url: '/pages/index/index' })
   }

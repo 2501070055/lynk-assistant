@@ -59,6 +59,7 @@ Page({
   data: {
     splashShow: false,
     logged: false,
+    guestLoginCollapsed: false,
     loading: false,
     signing: false,
     configured: false,
@@ -185,17 +186,43 @@ Page({
   },
 
   onPullDownRefresh: function () {
-    this.loadDashboard(function () { wx.stopPullDownRefresh() }, { force: true })
+    const done = function () { wx.stopPullDownRefresh() }
+    if (!(app.globalData && app.globalData.logged)) {
+      this.loadPublicInfo()
+      done()
+      return
+    }
+    this.loadDashboard(done, { force: true })
+  },
+
+  // 游客态只读信息：公告与 QQ 群号不依赖个人身份，失败静默降级不打扰浏览
+  loadPublicInfo: function () {
+    const self = this
+    api.getNotice().then(function (n) {
+      if (app.globalData && app.globalData.logged) return
+      self.setData({ notice: n || { content: '', canEdit: false, updatedAt: 0 } })
+    }).catch(function () {})
+    api.getQQGroup().then(function (q) {
+      if (app.globalData && app.globalData.logged) return
+      self.setData({ qqGroup: q || { qqGroup: '', canEdit: false, updatedAt: 0 } })
+    }).catch(function () {})
+  },
+
+  // 「暂不登录，先浏览」：收起登录卡并回到公告，不退出、不弹窗
+  stayGuest: function () {
+    this.setData({ guestLoginCollapsed: true })
+    try { wx.pageScrollTo({ selector: '.notice-card', duration: 250, fail: function () {} }) } catch (e) {}
   },
 
   refresh: function (opts) {
     const logged = !!(app.globalData && app.globalData.logged)
     this.setData({ logged: logged })
     if (!logged) {
-      // 未登录/退出登录：清空所有查询数据并清理缓存，禁止操作
+      // 未登录/退出登录：清空个人查询数据并清理缓存，仅保留游客可浏览的公告与群号
       if (this._dashCache) this._dashCache.invalidate()
       this._calSeq = (this._calSeq || 0) + 1
       this._applyPatch(fmt.emptyStatePatch())
+      this.loadPublicInfo()
       return
     }
     // 公告 / 授权提醒 / 配置 / 状态 / 日历 / 任务 / 定时 / 历史：一次聚合读取（带短缓存）

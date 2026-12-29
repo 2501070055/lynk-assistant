@@ -13,15 +13,73 @@
     </view>
   </view>
 
-  <!-- 微信登录门禁 -->
-  <view wx:if="{{!logged}}" class="card offset-l ant-empty-login">
-    <view class="ant-empty-icon"></view>
-    <view class="card-title">请先完成微信登录</view>
-    <view class="card-sub" style="text-align:center">登录后可查看控制台</view>
-    <button class="btn btn-primary btn-block" style="margin-top:28rpx" bindtap="quickLogin">微信登录</button>
-  </view>
+  <!-- 游客态：无需登录即可浏览公告、群号与功能介绍，登录完全自主 -->
+  <block wx:if="{{!logged}}">
+    <!-- 公告：优先级高，置于所有卡片最上方（默认折叠） -->
+    <view class="card offset-r notice-card">
+      <view class="card-fold-head" bindtap="toggleNoticeFold" role="button" aria-expanded="{{noticeExpanded}}">
+        <view class="card-fold-main">
+          <view class="card-title">公告</view>
+          <view class="card-sub">{{notice.content ? '点击查看' : '暂无公告'}}</view>
+        </view>
+        <view class="fold-state">
+          <text class="fold-text">{{noticeExpanded ? '收起' : '展开'}}</text>
+          <view class="fold-arrow {{noticeExpanded ? 'open' : ''}}"></view>
+        </view>
+      </view>
+      <view wx:if="{{noticeExpanded}}" class="fold-body">
+        <view wx:if="{{notice.content}}" class="notice-content">{{notice.content}}</view>
+        <view wx:else class="notice-content notice-empty">暂无公告</view>
+      </view>
+    </view>
 
-  <block wx:if="{{logged}}">
+    <!-- QQ 群号：点群号文字即复制 -->
+    <view class="card offset-l qqgroup-card">
+      <view class="qqgroup-main">
+        <view class="card-title">QQ 群号</view>
+        <text wx:if="{{qqGroup.qqGroup}}" class="card-sub qqgroup-value" user-select="true" bindtap="copyQQGroup" role="button">{{qqGroup.qqGroup}}</text>
+        <text wx:else class="card-sub">尚未设置</text>
+      </view>
+    </view>
+
+    <!-- 功能一览：静态说明，不触发任何身份请求 -->
+    <view class="card">
+      <view class="card-title">功能一览</view>
+      <view class="card-sub">登录后可管理个人任务</view>
+      <view class="guest-list">
+        <view class="guest-item"><text class="guest-dot"></text><text>每日签到、文章分享、领地伙伴打卡、文章评论</text></view>
+        <view class="guest-item"><text class="guest-dot"></text><text>漏签补签、免费领券与月度签到日历</text></view>
+        <view class="guest-item"><text class="guest-dot"></text><text>定时签到 / 分享 / 打卡 / 评论 / 补签 / 领券</text></view>
+        <view class="guest-item"><text class="guest-dot"></text><text>任务报告邮件汇总、电脑软件同步绑定</text></view>
+      </view>
+    </view>
+
+    <!-- 使用流程 -->
+    <view class="card offset-l">
+      <view class="card-title">使用流程</view>
+      <view class="guest-step"><text class="guest-step-num">1</text><text>微信登录，用于识别你的身份</text></view>
+      <view class="guest-step"><text class="guest-step-num">2</text><text>在「账号」页配置领克账号</text></view>
+      <view class="guest-step"><text class="guest-step-num">3</text><text>在控制台设定定时任务</text></view>
+    </view>
+
+    <!-- 自主登录：可取消，点「暂不登录」收起而不退出 -->
+    <view class="card">
+      <block wx:if="{{!guestLoginCollapsed}}">
+        <view class="card-title">开始使用</view>
+        <view class="card-sub">仅用微信身份标识隔离数据，不获取微信手机号、头像、昵称</view>
+        <view class="btn-row">
+          <button class="btn btn-primary" bindtap="quickLogin">微信登录</button>
+          <button class="btn btn-default" bindtap="stayGuest">暂不登录，先浏览</button>
+        </view>
+      </block>
+      <view wx:else class="row-between">
+        <text class="card-sub" style="margin:0">浏览模式 · 登录后可管理个人任务</text>
+        <text class="ant-link" bindtap="quickLogin">微信登录</text>
+      </view>
+    </view>
+  </block>
+
+  <block wx:else>
     <!-- 首次聚合加载骨架屏：避免长时间空白 -->
     <block wx:if="{{loading && !configured && !calendarLoaded && !tip}}">
       <view class="card skeleton-card" aria-hidden="true">
