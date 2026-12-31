@@ -13,7 +13,7 @@ const ACTION_WHITELIST = Object.freeze([
   'getCaptchaHtml', 'getCommentStatus', 'getConfig', 'getCouponStatus', 'getHistory', 'getMail',
   'getMyAuth', 'getNotice', 'getNotifyOnScheduleBatch', 'getPartnerStatus', 'getQQGroup',
   'getSchedule', 'getShareStatus', 'getSignCalendar', 'getSignMonthCalendar', 'getSupplementStatus',
-  'importCredential', 'importLoginHar', 'importMiniProgramToken', 'queryStatus', 'requestAuth',
+  'importCredential', 'importLoginHar', 'importMiniProgramToken', 'queryStatus', 'reportClientError', 'requestAuth',
   'run', 'saveConfig', 'saveMail', 'saveNotice', 'saveQQGroup', 'selfDeleteAccount', 'sendTestMail',
   'setBatchMailInclude', 'setNotifyOnScheduleBatch', 'setSchedule', 'smsLogin', 'smsStart',
   'smsVerify', 'unbindDevice', 'watchAdReward'
@@ -155,6 +155,8 @@ module.exports = {
   getMyAuth: function () { return call('getMyAuth', {}) },
   requestAuth: function (months, note) { return call('requestAuth', { months: months, note: note || '' }) },
   watchAdReward: function () { return call('watchAdReward', {}) },
+  // 广告异常诊断上报（只写错误日志，失败静默，绝不影响用户提示）
+  reportClientError: function (p) { return call('reportClientError', p || {}) },
   checkAuthLow: function () { return call('checkAuthLow', {}) },
   getAdConfig: function () { return call('getAdConfig', {}) },
   // 管理员（suffix：手机号后四位，云端按后四位过滤）

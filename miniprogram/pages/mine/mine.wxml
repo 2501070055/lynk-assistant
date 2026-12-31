@@ -51,14 +51,14 @@
 
     <!-- 广告次数提醒：每天最多 5 次，每次 +3 天 -->
     <view class="ant-alert ant-alert-warning" wx:if="{{auth && !isAdmin}}">
-      看广告每次 +{{auth.adRewardDays || 3}} 天授权，每天最多 {{auth.adDailyLimit || 5}} 次；今日已看 {{auth.adUsedToday || 0}} 次，还可看 {{auth.adRemainToday || 0}} 次{{auth.adRemainToday === 0 ? '（今日已达上限，明天再来）' : ''}}。需完整观看 15 秒。
+      看广告每次 +{{auth.adRewardDays || 3}} 天授权，每天最多 {{auth.adDailyLimit || 5}} 次；今日已看 {{auth.adUsedToday || 0}} 次，还可看 {{auth.adRemainToday || 0}} 次{{auth.adRemainToday === 0 ? '（今日已达上限，明天再来）' : ''}}。需完整观看广告才增加天数。
     </view>
 
     <view class="auth-pending" wx:if="{{auth && auth.requestDays > 0}}">已申请 {{auth.requestDays}} 天授权，等待管理员确认</view>
 
     <view class="btn-row">
       <button class="btn btn-primary" bindtap="openRequest">申请授权</button>
-      <button class="btn btn-default" bindtap="watchAd" disabled="{{auth && auth.adRemainToday === 0}}">看广告 +{{auth.adRewardDays || 3}}天</button>
+      <button class="btn btn-default" bindtap="watchAd" disabled="{{authLoading || !auth || auth.adRemainToday === 0}}">看广告 +{{auth.adRewardDays || 3}}天</button>
     </view>
   </view>
 

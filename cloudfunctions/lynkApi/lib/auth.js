@@ -515,12 +515,14 @@ async function adminErrorLogs(oid) {
   let docs = []
   try {
     const r = await db.collection(C_ERROR_LOG).where({ at: _.gte(start) })
-      .orderBy('at', 'desc').limit(300).get()
+      .orderBy('at', 'desc').limit(600).get()
     docs = r.data || []
   } catch (e) {
     log.warn('[adminErrorLogs] read fail', e && e.message)
   }
-  const logs = []
+  // 今天、昨天各保留最近 300 条，避免某一天日志过多时把另一天挤掉
+  const logsToday = []
+  const logsYesterday = []
   docs.forEach(function (d) {
     const at = Number(d.at || 0)
     if (!at) return
@@ -529,12 +531,15 @@ async function adminErrorLogs(oid) {
     const text = String(d.text || '').slice(0, 1200)
     const tag = String(d.tag || '[lynkApi]')
     const clock = bjErrorClock(at)
-    logs.push({
+    const entry = {
       at: at, day: day, tag: tag, text: text,
       timeText: (day === yesterday ? '昨天 ' : '今天 ') + clock,
       line: '[' + day + ' ' + clock + ']' + tag + ' ' + text
-    })
+    }
+    const bucket = day === today ? logsToday : logsYesterday
+    if (bucket.length < 300) bucket.push(entry)
   })
+  const logs = logsToday.concat(logsYesterday)
   return ok({
     days: [yesterday, today], today: today, yesterday: yesterday,
     total: logs.length,

@@ -6,7 +6,7 @@ const fs = require('fs')
 const path = require('path')
 
 const root = path.resolve(__dirname, '..')
-const harPath = process.argv[2] || './lynk_mp_memory.har'
+const harPath = process.argv[2] || 'C:/Users/25010/Desktop/领克APP_HAR工具/lynk_mp_memory.har'
 const lynkPath = process.argv[3]
   ? path.resolve(process.argv[3])
   : path.join(root, 'cloudfunctions/lynkApi/lynk.js')

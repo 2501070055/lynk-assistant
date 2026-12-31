@@ -2,7 +2,10 @@
 // 把云函数所有对外 action 集中到一张表，按领域调用对应模块，替代入口里的长 switch。
 // 各 handler 签名统一为 (oid, event) => Promise<响应对象>。
 const { ok, fail } = require('./response.js')
+const { redactErrorText } = require('./logger.js')
 const log = require('./logger.js').scope('actions')
+const { C_ERROR_LOG } = require('./constants.js')
+const { bjDateStr } = require('./calendar.js')
 
 module.exports = function createActions(ctx) {
   const cloud = ctx.cloud
@@ -177,6 +180,43 @@ module.exports = function createActions(ctx) {
     adminErrorLogs: function (oid) { return adminErrorLogs(oid) },
     adminGrant: function (oid, event) { return adminGrant(oid, event && event.target, event && event.kind, event && event.days) },
     adminSetAdConfig: function (oid, event) { return adminSetAdConfig(oid, event && event.adUnitId) },
+
+    // 客户端激励视频异常上报：只写固定诊断字段到管理员错误日志看板，不触碰业务数据。
+    // 只收异常类（中途关闭属正常操作，不上报）；限频按「用户 + 诊断文本」维度，避免相互挤占；写库失败静默。
+    reportClientError: async function (oid, event) {
+      const e = event || {}
+      if (e.scene !== 'rewardedAd') return ok({ reported: false })
+      const kind = String(e.kind || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32)
+      if (['load_error', 'load_fail', 'init_fail', 'config_fail'].indexOf(kind) === -1) {
+        return ok({ reported: false })
+      }
+      const errCode = e.errCode == null ? '' : String(e.errCode).replace(/[^a-zA-Z0-9_.:-]/g, '').slice(0, 40)
+      const errMsg = e.errMsg == null ? '' : String(e.errMsg).slice(0, 180)
+      const adUnitId = String(e.adUnitId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64)
+      const oidText = oid ? (String(oid).slice(0, 6) + '****' + String(oid).slice(-4)) : 'anon'
+      const tag = '[client][rewardedAd]'
+      const text = redactErrorText(
+        tag + ' oid=' + oidText +
+        ' kind=' + kind +
+        ' errCode=' + errCode +
+        ' errMsg=' + errMsg +
+        (adUnitId ? ' adUnitId=' + adUnitId : '')
+      )
+      const at = Date.now()
+      try {
+        const db = cloud.database()
+        const _ = db.command
+        // 同一用户、相同诊断文本 60 秒内最多记 3 条，避免广告位异常时刷屏
+        const recent = await db.collection(C_ERROR_LOG).where({ at: _.gte(at - 60000), text: text }).count()
+        if (Number(recent.total || 0) >= 3) return ok({ reported: false, throttled: true })
+        await db.collection(C_ERROR_LOG).add({ data: {
+          at: at, day: bjDateStr(at), tag: tag, text: text.slice(0, 1200)
+        } })
+      } catch (err) {
+        log.warn('[reportClientError] write fail', err && err.message)
+      }
+      return ok({ reported: true })
+    },
 
     // ===== 电脑设备绑定 =====
     createBindCode: function (oid, event) { return deviceBind.createBindCode(event) },

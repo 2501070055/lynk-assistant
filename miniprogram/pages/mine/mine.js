@@ -11,7 +11,7 @@ Page({
     logged: false,
     splashShow: false,
     openidMask: '',
-    version: '3.2.10',
+    version: '3.2.41',
     logging: false,
 
     // ===== 授权（普通用户）=====
@@ -55,7 +55,7 @@ Page({
     const self = this
     this.setData({
       logged: !!(app.globalData && app.globalData.logged),
-      version: (app.globalData && app.globalData.version) || '3.2.10',
+      version: (app.globalData && app.globalData.version) || '3.2.41',
       openidMask: this.maskOpenid(app.globalData && app.globalData.openid),
       consentGiven: app.hasPrivacyConsent()
     })
@@ -143,21 +143,87 @@ Page({
     })
   },
 
+  // 广告异常诊断上报：只记录固定字段到管理员错误看板，30 秒内同类只报一次，
+  // 上报失败完全静默，绝不影响用户看到的提示与领取流程。
+  _reportAdIssue: function (kind, err) {
+    const self = this
+    const now = Date.now()
+    if (!this._adReportAt) this._adReportAt = {}
+    if (now - (this._adReportAt[kind] || 0) < 30000) return
+    this._adReportAt[kind] = now
+    try {
+      api.reportClientError({
+        scene: 'rewardedAd',
+        kind: kind,
+        errCode: err && err.errCode != null ? err.errCode : '',
+        errMsg: err && err.errMsg ? String(err.errMsg).slice(0, 180) : '',
+        adUnitId: self._rewardAdUnitId || ''
+      }).catch(function () {})
+    } catch (e) {}
+  },
+
+  // 广告加载失败可能同时触发 onError 与 load/show 的 catch，1.5 秒内同类提示只弹一次
+  _adFailToast: function (title) {
+    const now = Date.now()
+    if (this._adLastToastTitle === title && now - (this._adLastToastAt || 0) < 1500) return
+    this._adLastToastTitle = title
+    this._adLastToastAt = now
+    wx.showToast({ title: title, icon: 'none' })
+  },
+
+  // 离开页面时收尾：递增页面会话号并释放广告实例，使在途回调全部失效；
+  // 回到页面后重新创建实例、重新注册 onClose/onError，隐藏全局 loading 并清空回调与执行锁
+  onHide: function () {
+    this._adSession = (this._adSession || 0) + 1
+    this._adRunning = false
+    this._adCloseHandler = null
+    this._rewardAd = null
+    this._rewardAdUnitId = ''
+    wx.hideLoading()
+  },
+
   // ---------- 普通用户：看激励视频广告 +3 天（每天最多 5 次）----------
   watchAd: function () {
     const self = this
+    // 防连点：加载/播放/到账全程只允许一个广告流程
+    if (this._adRunning) return
     if (!this.data.logged) { wx.showToast({ title: '请先微信登录', icon: 'none' }); return }
-    // 当天已达上限则不加载广告，直接提示
+    if (this.data.authLoading) {
+      wx.showToast({ title: '授权信息读取中，请稍后再试', icon: 'none' })
+      return
+    }
     const auth = this.data.auth || {}
-    if (auth.adRemainToday != null && auth.adRemainToday <= 0) {
+    if (!auth || auth.adRemainToday == null) {
+      this.loadAuth()
+      wx.showToast({ title: '授权信息读取中，请稍后再试', icon: 'none' })
+      return
+    }
+    // 当天已达上限则不加载广告，直接提示
+    if (auth.adRemainToday <= 0) {
       wx.showModal({ title: '今日已达上限', content: '每天最多看 ' + (auth.adDailyLimit || 5) + ' 次广告增加授权天数，明天再来吧。', showCancel: false })
       return
     }
+    // 页面会话号只在 onHide 变化；实例级 onClose/onError 捕获它，跨多次看广告仍有效
+    const session = this._adSession || 0
+    // 流程号每次点击递增，隔离单次广告的异步回调与错误标记
+    const flow = (this._adFlow || 0) + 1
+    this._adFlow = flow
+    const alive = function () { return self._adSession === session }
+    const current = function () { return alive() && self._adFlow === flow }
+    const finish = function () {
+      if (!current()) return
+      self._adRunning = false
+      self._adCloseHandler = null
+      wx.hideLoading()
+    }
+    this._adRunning = true
     wx.showLoading({ title: '加载广告…' })
     api.getAdConfig().then(function (cfg) {
+      if (!current()) return
       wx.hideLoading()
       const unitId = (cfg && cfg.adUnitId) || FALLBACK_AD_UNIT_ID
       if (!unitId) {
+        finish()
         wx.showModal({
           title: '广告暂未开通',
           content: '管理员尚未配置激励视频广告位 ID，请联系管理员，或使用「申请授权」。',
@@ -166,54 +232,77 @@ Page({
         return
       }
       if (!wx.createRewardedVideoAd) {
+        finish()
         wx.showModal({ title: '版本过低', content: '当前微信版本不支持激励视频广告，请升级微信后重试。', showCancel: false })
         return
       }
-      // 创建一次并复用；onClose 只注册一次，回调通过实例变量传递
+      // 同一会话内创建一次并复用；onClose 只注册一次，回调通过实例变量传递
       if (!self._rewardAd || self._rewardAdUnitId !== unitId) {
         try { self._rewardAd = wx.createRewardedVideoAd({ adUnitId: unitId }) }
         catch (e) {
+          finish()
+          self._reportAdIssue('init_fail', e)
           wx.showModal({ title: '广告初始化失败', content: (e && e.errMsg) || '请稍后重试', showCancel: false })
           return
         }
         self._rewardAdUnitId = unitId
         self._rewardAd.onClose(function (res) {
+          if (!alive()) return
           const cb = self._adCloseHandler
-          self._adCloseHandler = null
           if (cb) cb(res)
+          else finish()
         })
         self._rewardAd.onError(function (err) {
           console.error('[rewarded ad]', err)
+          if (!alive()) return
+          self._reportAdIssue('load_error', err)
+          // 标记当前流程出错并释放锁，阻止该流程后续 show 兜底；
+          // 保留 _adCloseHandler，若广告仍成功展示，用户完整看完后照样能走领取
+          self._adErrorFlow = self._adFlow
+          self._adRunning = false
           wx.hideLoading()
-          wx.showToast({ title: '广告加载失败，请稍后重试', icon: 'none' })
+          self._adFailToast('广告加载失败，请稍后重试')
         })
       }
       self._adCloseHandler = function (res) {
-        // 完整看完（isEnded）才到账；中途关闭不计入
+        if (!current()) return
+        self._adCloseHandler = null
+        // 完整看完（isEnded）才到账；中途关闭属正常操作，不计入也不污染错误看板
         if (!res || !res.isEnded) {
-          wx.showToast({ title: '广告未看完，未增加天数', icon: 'none' })
+          finish()
+          wx.showToast({ title: '需完整观看广告才增加天数', icon: 'none', duration: 2500 })
           return
         }
         wx.showLoading({ title: '到账中…' })
         api.watchAdReward().then(function (r) {
-          wx.hideLoading()
+          if (!current()) return
+          finish()
           const days = (r && r.rewardedDays) || 3
           const remain = r && r.adRemainToday != null ? r.adRemainToday : null
           wx.showToast({ title: '授权 +' + days + ' 天' + (remain != null && remain <= 0 ? '（今日已满）' : ''), icon: 'success', duration: 2000 })
           self.loadAuth()
         }).catch(function (e) {
-          wx.hideLoading()
+          if (!current()) return
+          finish()
           wx.showModal({ title: '领取失败', content: (e && e.msg) || '请稍后重试', showCancel: false })
         })
       }
-      self._rewardAd.load().then(function () { return self._rewardAd.show() })
-        .catch(function () { return self._rewardAd.show() })
-        .catch(function () {
-          self._adCloseHandler = null
-          wx.showToast({ title: '广告加载失败，请稍后重试', icon: 'none' })
-        })
-    }).catch(function () {
-      wx.hideLoading()
+      self._rewardAd.load().then(function () {
+        if (!current() || self._adErrorFlow === flow) return
+        return self._rewardAd.show()
+      }).catch(function () {
+        if (!current() || self._adErrorFlow === flow) return
+        return self._rewardAd.show()
+      }).catch(function (err) {
+        if (!current() || self._adErrorFlow === flow) return
+        finish()
+        self._reportAdIssue('load_fail', err)
+        self._adFailToast('广告加载失败，请稍后重试')
+      })
+    }).catch(function (err) {
+      if (!current()) return
+      finish()
+      self._reportAdIssue('config_fail', err)
       wx.showToast({ title: '广告配置读取失败', icon: 'none' })
     })
   },

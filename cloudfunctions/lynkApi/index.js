@@ -19,6 +19,7 @@ const { sendMail, hasMailConfig, scheduleBatchMailText } = require('./lib/mail.j
 const { effectiveMail, getAdminMailSender } = require('./lib/mail-config.js')
 const { ok, fail } = require('./lib/response.js')
 const logger = require('./lib/logger.js')
+const { redactErrorText } = logger
 const log = logger.scope('main')
 const createPrivacy = require('./lib/privacy.js')
 const createDashboard = require('./lib/dashboard.js')
@@ -35,8 +36,11 @@ function oidOf() { const wx = cloud.getWXContext(); return wx.OPENID || '' }
 
 // ---------- 错误日志落库（管理员日志看板：今天 + 昨天，一键复制） ----------
 // 只收集 logger.error 的输出，脱敏后暂存内存，在本次云函数返回前统一写入 C_ERROR_LOG；
-// 写库失败只告警，绝不影响主流程，也不阻塞任何任务执行。
+// 单次最多留 20 条、每批 5 条、总耗时上限 1.5 秒，超时或失败只告警，绝不拖慢主流程。
 const pendingErrorLogs = []
+const FLUSH_MAX_LOGS = 20
+const FLUSH_BATCH_SIZE = 5
+const FLUSH_TIMEOUT_MS = 1500
 function formatErrorArgs(args) {
   return (args || []).map(function (v) {
     if (v instanceof Error) return v.stack || (v.name + ': ' + v.message)
@@ -44,36 +48,29 @@ function formatErrorArgs(args) {
     try { return JSON.stringify(v) } catch (e) { return String(v) }
   }).join(' ').trim()
 }
-function redactMobile(v) {
-  const s = String(v || '').trim()
-  return /^1[3-9]\d{9}$/.test(s) ? s.slice(0, 3) + '****' + s.slice(7) : '[PHONE]'
-}
-function redactErrorText(s) {
-  return String(s || '')
-    .replace(/(CA_[A-Za-z0-9._-]{16,})/g, '[TOKEN]')
-    .replace(/(eyJ[A-Za-z0-9._-]{16,})/g, '[TOKEN]')
-    .replace(/("(?:token|refreshToken|mailPass|password|authorizationCode)"\s*:\s*")[^"]{8,}(")/gi, '$1[REDACTED]$2')
-    // 管理员日志看板仅展示脱敏手机号，错误正文同样不得出现明文手机号或接收邮箱
-    .replace(/("(?:mobile|phone|notifyEmail)"\s*:\s*")([^"]*)(")/gi, function (m, a, v, c) {
-      return a + (/@/.test(v) ? '[EMAIL]' : redactMobile(v)) + c
-    })
-    .replace(/\b1[3-9]\d{9}\b/g, '[MOBILE]')
-}
 logger.setErrorSink(function (tag, args) {
   const text = redactErrorText(formatErrorArgs(args))
   if (!text) return
   const at = Date.now()
   pendingErrorLogs.push({ at: at, day: bjDateStr(at), tag: tag, text: text.slice(0, 1200) })
-  if (pendingErrorLogs.length > 300) pendingErrorLogs.shift()
+  if (pendingErrorLogs.length > FLUSH_MAX_LOGS) pendingErrorLogs.shift()
 })
 async function flushErrorLogs() {
   const batch = pendingErrorLogs.splice(0, pendingErrorLogs.length)
   if (!batch.length) return
-  await Promise.all(batch.map(function (item) {
-    return db.collection(C_ERROR_LOG).add({ data: item }).catch(function (e) {
-      console.warn('[lynkApi][errorlog] write fail', e && e.message)
-    })
-  }))
+  const deadline = Date.now() + FLUSH_TIMEOUT_MS
+  for (let i = 0; i < batch.length; i += FLUSH_BATCH_SIZE) {
+    if (i > 0 && Date.now() > deadline) {
+      console.warn('[lynkApi][errorlog] flush timeout, dropped', batch.length - i)
+      break
+    }
+    const chunk = batch.slice(i, i + FLUSH_BATCH_SIZE)
+    await Promise.all(chunk.map(function (item) {
+      return db.collection(C_ERROR_LOG).add({ data: item }).catch(function (e) {
+        console.warn('[lynkApi][errorlog] write fail', e && e.message)
+      })
+    }))
+  }
 }
 
 // 凭据过期后的 7 天宽限期：过期满 7 天才允许清理。
@@ -151,7 +148,7 @@ const toMs = function (v) {
 async function assertAccountNotOccupied(oid, mobile, userId, oldDoc) {
   // 历史冲突定向豁免：该手机号在线上有两个已配置的存量微信，按业务要求
   // 排除在跨微信唯一占用拦截之外，两个微信均保留且可继续正常登录/重存凭据。
-  if (String(mobile || '').trim() === '17000000000') return null
+  if (String(mobile || '').trim() === '13800138000') return null
   const oldMobile = String((oldDoc && oldDoc.mobile) || '').trim()
   const oldUserId = String((oldDoc && oldDoc.userId) || '').trim()
   const mobileChanged = !!mobile && mobile !== oldMobile
