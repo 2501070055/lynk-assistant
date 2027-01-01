@@ -117,6 +117,11 @@ def on_event(event: str, data: dict[str, Any]) -> None:
                   deviceName=data.get("deviceName", ""),
                   message="正在向云端申请一次性 8 位绑定码…")
         add_log("设备标识 %s · 云端接口已连接" % data.get("deviceId", ""))
+        add_log("配套候选 %s 组 · 首选到期 %s · deviceId %s" % (
+            data.get("candidates", "-"), data.get("tokenExpire", "-"), data.get("deviceMask", "-")))
+    elif event == "bind-rescan":
+        add_log("凭据探测未通过，自动重扫内存刷新候选（第 %s 次）…" % data.get("attempt", "-"))
+        add_log(str(data.get("msg") or ""))
     elif event == "code-ready":
         set_state(
             phase="waiting",

@@ -712,6 +712,7 @@ class SessionInfo:
     security_info: str
     sec_from_memory: bool
     scan: ScanResult
+    confidence: bool = True
 
     @property
     def refresh_token(self) -> str:
@@ -740,48 +741,69 @@ def _score_user_info(ui: dict[str, Any], scan: ScanResult, req_device_ids: set[s
     return score, int(scan.account_ids.get(uid, 0)), uid
 
 
+def collect_sessions(scan: ScanResult) -> list[SessionInfo]:
+    """收集最多 8 组候选会话。
+
+    配对原则：只信任同一完整登录响应里的 centerTokenDto + centerUserInfoDto，
+    绝不把按内存频次猜出的 deviceId / mobile 拼到另一份 token 上（会导致云端续期失败）。
+    找不到完整响应时，独立令牌对象也作为候选上传，但账号/设备字段留空交云端探测补全。
+    """
+    sessions: list[SessionInfo] = []
+    used_rt: set[str] = set()
+    # 1) 高置信：完整登录响应内 token 与用户信息天然配套
+    ordered = sorted(
+        scan.responses.items(),
+        key=lambda kv: _expire_int((kv[1].get("data") or {}).get("centerTokenDto") or {}),
+        reverse=True,
+    )
+    for rt, resp in ordered:
+        if rt in used_rt:
+            continue
+        data = resp.get("data") if isinstance(resp, dict) else None
+        if not isinstance(data, dict):
+            continue
+        dto = normalize_dto(data.get("centerTokenDto") or {})
+        if not dto or dto["refreshToken"] != rt:
+            continue
+        ui = normalize_user_info(data.get("centerUserInfoDto") or {}) or {}
+        device_id = str(ui.get("deviceId") or "").strip()
+        mobile = str(ui.get("mobile") or "").strip()
+        account_id = str(ui.get("id") or "").strip()
+        display_name = str(ui.get("displayName") or "").strip()
+        req = pick_request(scan, device_id)
+        device_model = str(ui.get("deviceModel") or (req or {}).get("deviceModel") or DEFAULT_DEVICE_MODEL)
+        security_info, sec_from_memory = build_security_info(scan.sec_infos, device_model)
+        sessions.append(SessionInfo(
+            dto=dto, full_resp=resp, account_id=account_id, device_id=device_id,
+            mobile=mobile, display_name=display_name, device_model=device_model,
+            req=req, security_info=security_info, sec_from_memory=sec_from_memory,
+            scan=scan, confidence=True,
+        ))
+        used_rt.add(rt)
+        if len(sessions) >= 8:
+            return sessions
+    # 2) 低置信：独立令牌对象，deviceId / mobile / userId 留空，禁止错配续期
+    for rt, dto in sorted(scan.tokens.items(), key=lambda kv: _expire_int(kv[1]), reverse=True):
+        if rt in used_rt:
+            continue
+        req = pick_request(scan, "")
+        security_info, sec_from_memory = build_security_info(scan.sec_infos, DEFAULT_DEVICE_MODEL)
+        sessions.append(SessionInfo(
+            dto=dto, full_resp=None, account_id="", device_id="",
+            mobile="", display_name="", device_model=DEFAULT_DEVICE_MODEL,
+            req=req, security_info=security_info, sec_from_memory=sec_from_memory,
+            scan=scan, confidence=False,
+        ))
+        used_rt.add(rt)
+        if len(sessions) >= 8:
+            break
+    return sessions
+
+
 def collect_session(scan: ScanResult) -> SessionInfo | None:
-    """从一次内存扫描结果里提取最新登录会话与账号/设备字段。"""
-    picked = select_session(scan)
-    if not picked:
-        return None
-    dto, full_resp = picked
-    # 账号/设备字段：完整响应 > 独立驻留的 centerUserInfoDto（按 deviceId/mobile 关联） > 内存数字串统计
-    ui: dict[str, Any] = {}
-    if full_resp:
-        data = full_resp.get("data")
-        if isinstance(data, dict) and isinstance(data.get("centerUserInfoDto"), dict):
-            ui = dict(data["centerUserInfoDto"])
-    if scan.user_infos and (not ui.get("id") or not ui.get("mobile") or not ui.get("displayName")):
-        req_device_ids = {
-            str(r.get("deviceId") or "") for r in scan.requests.values() if r.get("deviceId")
-        }
-        best = max(scan.user_infos.values(), key=lambda u: _score_user_info(u, scan, req_device_ids))
-        merged = dict(best)
-        merged.update({k: v for k, v in ui.items() if v})
-        ui = merged
-    account_id = str(ui.get("id") or "").strip()
-    if not account_id and scan.user_ids:
-        account_id = scan.user_ids.most_common(1)[0][0]
-    if not account_id and scan.account_ids:
-        account_id = scan.account_ids.most_common(1)[0][0]
-    mobile = str(ui.get("mobile") or "").strip()
-    if not mobile and scan.mobiles:
-        mobile = scan.mobiles.most_common(1)[0][0]
-    display_name = str(ui.get("displayName") or "")
-    req = pick_request(scan, str(ui.get("deviceId") or ""))
-    device_id = str(
-        ui.get("deviceId")
-        or (req or {}).get("deviceId")
-        or (scan.device_ids.most_common(1)[0][0] if scan.device_ids else "")
-    )
-    device_model = str(ui.get("deviceModel") or (req or {}).get("deviceModel") or DEFAULT_DEVICE_MODEL)
-    security_info, sec_from_memory = build_security_info(scan.sec_infos, device_model)
-    return SessionInfo(
-        dto=dto, full_resp=full_resp, account_id=account_id, device_id=device_id,
-        mobile=mobile, display_name=display_name, device_model=device_model,
-        req=req, security_info=security_info, sec_from_memory=sec_from_memory, scan=scan
-    )
+    """HAR 导出用：取最新一组会话（优先完整响应配套信息）。"""
+    sessions = collect_sessions(scan)
+    return sessions[0] if sessions else None
 
 
 def stable_device_id() -> str:
@@ -819,8 +841,8 @@ def call_cloud(url: str, payload: dict[str, Any], timeout: int = 20) -> dict[str
     return obj if isinstance(obj, dict) else {"ok": False, "code": "CLOUD_BAD_RESPONSE", "msg": "云端响应格式异常"}
 
 
-def build_credential(sess: SessionInfo) -> dict[str, Any]:
-    """仅提取绑定所需的脱敏凭据字段，不传输整份 HAR/安全头/请求体。"""
+def _credential_item(sess: SessionInfo) -> dict[str, Any]:
+    """单组凭据字段：token 与 deviceId/refreshToken 严格来自同一会话。"""
     return {
         "token": sess.dto["token"],
         "refreshToken": sess.refresh_token,
@@ -830,8 +852,22 @@ def build_credential(sess: SessionInfo) -> dict[str, Any]:
         "displayName": sess.display_name,
         "expireAt": int(sess.dto.get("expireAt") or 0),
         "refreshExpireAt": int(sess.dto.get("refreshExpireAt") or 0),
-        "source": "miniprogram-har",
     }
+
+
+def build_credential(sess: SessionInfo) -> dict[str, Any]:
+    """仅提取绑定所需的脱敏凭据字段，不传输整份 HAR/安全头/请求体。"""
+    return dict(_credential_item(sess), source="miniprogram-har")
+
+
+def build_credentials(sessions: list[SessionInfo]) -> dict[str, Any]:
+    """多候选凭据：顶层给最新一组，candidates 携带每组各自配套的续期参数。"""
+    if not sessions:
+        return {"source": "miniprogram-har", "candidates": []}
+    top = dict(_credential_item(sessions[0]))
+    top["source"] = "miniprogram-har"
+    top["candidates"] = [_credential_item(s) for s in sessions[:8]]
+    return top
 
 
 def save_bind_state(data: dict[str, Any]) -> None:
@@ -876,14 +912,18 @@ def run_bind(args: argparse.Namespace, sess: SessionInfo) -> int:
     device_key = (args.device_key or os.environ.get("LYNK_BIND_DEVICE_KEY") or "").strip()
     device_id = (args.device_id or os.environ.get("LYNK_BIND_DEVICE_ID") or stable_device_id()).strip()
     device_name = (args.device_name or platform.node() or "电脑软件").strip()[:80]
-    credential = build_credential(sess)
+    sessions = collect_sessions(sess.scan) or [sess]
+    credential = build_credentials(sessions)
     _emit("bind-prepare", cloudUrl=cloud_url, deviceId=device_id, deviceName=device_name,
           displayName=sess.display_name or "", accountMask=mask(sess.account_id, 4),
-          tokenExpire=format_expire(sess.dto.get("expireAt")))
+          tokenExpire=format_expire(sess.dto.get("expireAt")),
+          candidates=len(credential.get("candidates") or []),
+          deviceMask=mask(sess.device_id, 5))
     print("[2/3] 准备联动绑定 ...")
     print(f"  云端接口: {cloud_url}")
     print(f"  设备标识: {device_id} | 设备名称: {device_name}")
     print(f"  账号    : {sess.display_name or '(未知)'} | id={mask(sess.account_id, 4)} | token到期: {format_expire(sess.dto.get('expireAt'))}")
+    print(f"  配套候选: {len(credential.get('candidates') or [])} 组 | 首选 deviceId={mask(sess.device_id, 5)}")
     # 本地内存未直接恢复 userId 时不提前中止：云端会用上传的 token/refreshToken 探测
     # /auth/user/info 取真实账号 ID 补全；只有云端探测也拿不到时才返回 NO_LYNK_USER_ID。
     if not sess.account_id:
@@ -930,6 +970,9 @@ def run_bind(args: argparse.Namespace, sess: SessionInfo) -> int:
     submit = dict(base, action="submitBoundCredential", code=code, credential=credential)
     deadline = time.time() + max(0, int(args.bind_timeout))
     waiting_emitted = False
+    last_rescan = 0.0
+    rescan_count = 0
+    rescan_notice = False
     while time.time() < deadline:
         if expires_at and time.time() * 1000 > expires_at:
             _emit("bind-fail", code="BIND_CODE_EXPIRED", msg="绑定码已过期，请重新生成新的绑定码。")
@@ -944,7 +987,7 @@ def run_bind(args: argparse.Namespace, sess: SessionInfo) -> int:
                 "deviceId": device_id,
                 "deviceName": device_name,
                 "accountHash": d.get("accountHash") or "",
-                "mobileMask": mask(credential["mobile"], 3),
+                "mobileMask": mask(credential.get("mobile", ""), 3),
                 "boundAt": int(time.time() * 1000),
                 "cloudUrl": cloud_url
             })
@@ -955,6 +998,33 @@ def run_bind(args: argparse.Namespace, sess: SessionInfo) -> int:
             print("    凭据已按当前微信身份落库，定时任务将按该身份执行。")
             return 0
         err = str(r.get("code") or "")
+        if err == "TOKEN_INVALID":
+            # 自我轮回检测：凭据探测失败时重扫电脑微信内存，刷新配套候选并用同一绑定码继续重试
+            msg = "%s (%s)" % (r.get("msg") or "凭据无效", err)
+            if time.time() - last_rescan >= 15:
+                last_rescan = time.time()
+                rescan_count += 1
+                _emit("bind-rescan", attempt=rescan_count, msg=msg)
+                print("    凭据未通过探测，重扫内存刷新候选（第 %d 次）…" % rescan_count)
+                try:
+                    new_scan = scan_wechat_memory()
+                    new_sessions = collect_sessions(new_scan)
+                    new_cred = build_credentials(new_sessions)
+                    sig_old = [(c.get("token"), c.get("deviceId")) for c in (credential.get("candidates") or [])]
+                    sig_new = [(c.get("token"), c.get("deviceId")) for c in (new_cred.get("candidates") or [])]
+                    if new_sessions and sig_new != sig_old:
+                        credential = new_cred
+                        submit["credential"] = credential
+                        print("    已刷新 %d 组候选，首选到期: %s | deviceId=%s" % (
+                            len(new_sessions), format_expire(new_sessions[0].dto.get("expireAt")),
+                            mask(new_sessions[0].device_id, 5)))
+                    elif not rescan_notice:
+                        rescan_notice = True
+                        print("    内存登录态未变化，请在电脑微信重新打开「领克汽车」小程序并登录；绑定码有效期间会持续自动检测。")
+                except Exception as e:
+                    print("    重扫内存异常：%s" % e)
+            time.sleep(BIND_POLL_SECONDS)
+            continue
         if err == "BIND_CODE_NOT_CLAIMED":
             if not waiting_emitted:
                 waiting_emitted = True

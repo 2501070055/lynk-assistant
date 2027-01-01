@@ -519,21 +519,39 @@ async function prepareMiniProgramCredential(p) {
   p = p || {}
   const rt = String(p.refreshToken || '').trim()
   const did = String(p.deviceId || '').trim()
-  const candidates = []
-  function addCand(v) {
+  // 每个候选携带自己配套的 refreshToken / deviceId / 账号信息，避免跨登录会话错配导致续期失败
+  const items = []
+  function addCand(v, meta) {
     const s = lynk.bareToken(v)
-    if (s && s.length >= 8 && s.length <= 4096 && candidates.indexOf(s) < 0 && candidates.length < 8) candidates.push(s)
+    if (!s || s.length < 8 || s.length > 4096) return
+    if (items.some(function (x) { return x.token === s }) || items.length >= 8) return
+    const m = (meta && typeof meta === 'object') ? meta : {}
+    items.push({
+      token: s,
+      refreshToken: String(m.refreshToken || '').trim(),
+      deviceId: String(m.deviceId || '').trim(),
+      mobile: String(m.mobile || '').trim(),
+      userId: String(m.userId || '').trim(),
+      displayName: String(m.displayName || '').trim(),
+      expireAt: m.expireAt || 0,
+      refreshExpireAt: m.refreshExpireAt || 0
+    })
   }
   if (Array.isArray(p.candidates)) p.candidates.forEach(function (c) {
-    addCand(typeof c === 'string' ? c : (c && c.token))
+    if (typeof c === 'string' || typeof c === 'number') addCand(c)
+    else if (c && typeof c === 'object') addCand(c.token, c)
   })
-  addCand(p.token)
-  if (!candidates.length) return { ok: false, response: fail('未解析出小程序登录 token', 'NO_TOKEN') }
-  let raw = '', pr = null, tried = 0
-  for (let i = 0; i < candidates.length; i++) {
+  addCand(p.token, p)
+  if (!items.length) return { ok: false, response: fail('未解析出小程序登录 token', 'NO_TOKEN') }
+  let raw = '', pr = null, hit = null, tried = 0
+  for (let i = 0; i < items.length; i++) {
     tried++
-    const r = await lynk.probeCredential(candidates[i], { refreshToken: rt, deviceId: did })
-    if (r.ok) { raw = r.token || candidates[i]; pr = r; break }
+    const item = items[i]
+    const r = await lynk.probeCredential(item.token, {
+      refreshToken: item.refreshToken || rt,
+      deviceId: item.deviceId || did
+    })
+    if (r.ok) { raw = r.token || item.token; pr = r; hit = item; break }
     if (!pr || !pr.tokenInvalid) pr = r
   }
   if (!pr || !pr.ok) {
@@ -542,18 +560,17 @@ async function prepareMiniProgramCredential(p) {
       pr && pr.tokenInvalid ? 'TOKEN_INVALID' : 'PROBE_FAIL') }
   }
   const info = pr.info || {}
-  const candMeta = (Array.isArray(p.candidates) ? p.candidates : []).find(function (c) {
-    return c && lynk.bareToken(typeof c === 'string' ? c : c.token) === raw
-  }) || {}
+  const candMeta = hit || {}
   const source = String(p.source || '').trim() === 'miniprogram-har' ? 'miniprogram-har' : 'miniprogram-token'
-  // 优先明文手机号：上传参数 > HAR 候选 > 探测到的用户信息；旧版前端上传的打码值不采用
-  const mobile = plainMobile(p.mobile) || plainMobile(candMeta.mobile) || plainMobile(info.mobile) ||
-    String(info.mobile || candMeta.mobile || p.mobile || '').trim()
-  const userId = String(p.userId || candMeta.userId || info.id || '').trim()
-  const displayName = String(p.displayName || candMeta.displayName || info.displayName || '').trim() ||
+  // 优先命中候选的明文手机号，其次探测到的真实用户信息，最后全局上传参数；旧版前端上传的打码值不采用
+  const mobile = plainMobile(candMeta.mobile) || plainMobile(info.mobile) || plainMobile(p.mobile) ||
+    String(candMeta.mobile || info.mobile || p.mobile || '').trim()
+  // userId 优先探测结果，避免错配的上传值触发唯一占用
+  const userId = String(info.id || candMeta.userId || p.userId || '').trim()
+  const displayName = String(info.displayName || candMeta.displayName || p.displayName || '').trim() ||
     (mobile ? '小程序用户' + mobile.slice(-4) : '小程序用户')
-  const saveRt = pr.refreshToken || rt
-  const saveDid = did || String(candMeta.deviceId || '').trim()
+  const saveRt = pr.refreshToken || candMeta.refreshToken || rt
+  const saveDid = candMeta.deviceId || did
   return {
     ok: true,
     probe: pr,
