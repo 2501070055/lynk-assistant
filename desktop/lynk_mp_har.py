@@ -32,15 +32,19 @@ from dataclasses import dataclass, field
 import datetime as dt
 import email.utils
 import hashlib
+import http.client
 import json
 import os
 import platform
 import random
 import re
 import socket
+import ssl
 import sys
+import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 from collections import Counter
@@ -812,23 +816,104 @@ def stable_device_id() -> str:
     return "pc_" + hashlib.sha256(seed.encode("utf-8")).hexdigest()[:16]
 
 
-def call_cloud(url: str, payload: dict[str, Any], timeout: int = 20) -> dict[str, Any]:
-    """POST 调用云函数 HTTP 访问服务，兼容 {statusCode, body} 与直接返回对象。"""
-    data = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    req = urllib.request.Request(
-        url, data=data,
-        headers={"Content-Type": "application/json; charset=utf-8", "User-Agent": "LynkMPHar/1.0"},
-        method="POST"
+def _system_dns_fast(host: str, wait: float = 1.2) -> list[str]:
+    """快速探测系统 DNS：正常网络几十毫秒返回，异常网络最多等 wait 秒。"""
+    box: dict[str, Any] = {}
+
+    def _run() -> None:
+        try:
+            box["ips"] = sorted({ai[4][0] for ai in
+                                 socket.getaddrinfo(host, None, socket.AF_INET)})
+        except Exception as e:
+            box["err"] = str(e)
+
+    th = threading.Thread(target=_run, daemon=True)
+    th.start()
+    th.join(wait)
+    return box.get("ips", [])
+
+
+def _doh_resolve(host: str, timeout: int = 6) -> list[str]:
+    """系统 DNS 解析不了云网关时，通过公共 DoH（IP 直连）获取 A 记录。"""
+    # 仅向公共 DNS 查询域名本身，不携带任何凭据；不走系统代理
+    ctx = ssl._create_unverified_context()
+    opener = urllib.request.build_opener(
+        urllib.request.ProxyHandler({}), urllib.request.HTTPSHandler(context=ctx)
     )
+    for doh_ip in ("223.5.5.5", "119.29.29.29"):
+        try:
+            url = "https://%s/resolve?name=%s&type=A" % (doh_ip, urllib.parse.quote(host))
+            req = urllib.request.Request(url, headers={"Accept": "application/dns-json"})
+            with opener.open(req, timeout=timeout) as resp:
+                obj = json.loads(resp.read().decode("utf-8", "ignore"))
+            ips = [a.get("data") for a in obj.get("Answer", [])
+                   if a.get("type") == 1 and a.get("data")]
+            if ips:
+                return ips
+        except Exception:
+            continue
+    return []
+
+
+def _post_via_ip(parsed: urllib.parse.ParseResult, data: bytes, headers: dict[str, str],
+                 ip: str, timeout: int) -> str:
+    """用已解析 IP 建连，同时保持真实域名的 Host 头、SNI 与证书严格校验。"""
+    host = parsed.hostname or ""
+    port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    ctx = ssl.create_default_context()
+    conn = http.client.HTTPSConnection(host, port, timeout=timeout, context=ctx)
+    try:
+        conn.sock = ctx.wrap_socket(
+            socket.create_connection((ip, port), timeout=timeout),
+            server_hostname=host,
+        )
+        path = parsed.path or "/"
+        if parsed.query:
+            path += "?" + parsed.query
+        conn.request("POST", path, body=data, headers=headers)
+        return conn.getresponse().read().decode("utf-8", "ignore")
+    finally:
+        conn.close()
+
+
+def call_cloud(url: str, payload: dict[str, Any], timeout: int = 20) -> dict[str, Any]:
+    """POST 调用云函数 HTTP 访问服务，兼容 {statusCode, body} 与直接返回对象。
+
+    系统 DNS 无法解析云网关域名时，自动改用公共 DoH 解析 + IP+SNI 直连兜底。
+    """
+    data = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    headers = {"Content-Type": "application/json; charset=utf-8", "User-Agent": "LynkMPHar/1.0"}
+    parsed = urllib.parse.urlparse(url)
+    host = parsed.hostname or ""
+    raw = ""
     # 不走系统代理：避免本机抓包代理拦截凭据或导致 127.0.0.1 联调失败
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    try:
-        with opener.open(req, timeout=timeout) as resp:
-            raw = resp.read().decode("utf-8", "ignore")
-    except urllib.error.HTTPError as e:
-        raw = e.read().decode("utf-8", "ignore")
-    except Exception as e:
-        return {"ok": False, "code": "CLOUD_NETWORK_ERROR", "msg": str(e)}
+    if host and parsed.scheme == "https" and not _system_dns_fast(host):
+        # 系统 DNS 无法解析云网关（如 Errno 11001）：公共 DoH 解析 + IP+SNI 直连
+        ips = _doh_resolve(host, timeout=min(timeout, 6))
+        if not ips:
+            return {"ok": False, "code": "CLOUD_NETWORK_ERROR",
+                    "msg": "无法解析云网关域名 %s（系统 DNS 与公共 DNS 均失败）" % host}
+        last_err: Exception | None = None
+        for ip in ips:
+            try:
+                raw = _post_via_ip(parsed, data, headers, ip, timeout)
+                last_err = None
+                break
+            except Exception as sub:
+                last_err = sub
+        if last_err is not None:
+            return {"ok": False, "code": "CLOUD_NETWORK_ERROR",
+                    "msg": "云网关直连失败：%s" % last_err}
+    else:
+        req = urllib.request.Request(url, data=data, headers=headers, method="POST")
+        try:
+            with opener.open(req, timeout=timeout) as resp:
+                raw = resp.read().decode("utf-8", "ignore")
+        except urllib.error.HTTPError as e:
+            raw = e.read().decode("utf-8", "ignore")
+        except Exception as e:
+            return {"ok": False, "code": "CLOUD_NETWORK_ERROR", "msg": str(e)}
     try:
         obj = json.loads(raw)
     except Exception:

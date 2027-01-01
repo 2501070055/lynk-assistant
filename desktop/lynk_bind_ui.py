@@ -53,6 +53,15 @@ def app_dir() -> Path:
     return Path(__file__).resolve().parent
 
 
+def trace(msg: str) -> None:
+    try:
+        import datetime as _dt
+        with (app_dir() / "lynk_ui_trace.log").open("a", encoding="utf-8") as f:
+            f.write("[%s pid=%s] UI %s\n" % (_dt.datetime.now().strftime("%H:%M:%S"), os.getpid(), msg))
+    except Exception:
+        pass
+
+
 def fmt_time(ms: int) -> str:
     if not ms:
         return "-"
@@ -147,9 +156,11 @@ def on_event(event: str, data: dict[str, Any]) -> None:
         add_log("绑定成功：账号哈希 %s" % (data.get("accountHash") or "-"))
     elif event == "bind-fail":
         msg = str(data.get("msg") or "绑定失败，请重试")
-        set_state(phase="error", busy=False, code="",
-                  errorCode=str(data.get("code") or ""), message=msg)
-        add_log("失败（%s）：%s" % (data.get("code") or "-", msg))
+        code = str(data.get("code") or "")
+        ui_msg = ("暂时连不上云端服务（网络或 DNS 异常），请检查网络后重新点「开始绑定」"
+                  if code == "CLOUD_NETWORK_ERROR" else msg)
+        set_state(phase="error", busy=False, code="", errorCode=code, message=ui_msg)
+        add_log("失败（%s）：%s" % (code or "-", msg))
     elif event == "har-ready":
         set_state(phase="har", busy=False,
                   message="HAR 已导出：%s（%s bytes）" % (data.get("path", ""), data.get("size", 0)))
@@ -460,6 +471,7 @@ function poll(){
 }
 poll();
 setInterval(poll, 1200);
+document.addEventListener('visibilitychange', function(){ if(!document.hidden) poll(); });
 </script>
 </body>
 </html>
@@ -521,43 +533,97 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(404, json.dumps({"ok": False, "msg": "not found"}))
 
 
+def _visible_binding_window(raise_window: bool = False) -> bool:
+    """确认绑定界面窗口是否真的出现在当前桌面；必要时置顶，避免被全屏程序挡住。"""
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        u = ctypes.windll.user32
+        WNDENUMPROC = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+        found = [0]
+
+        def cb(h: int, _l: int) -> bool:
+            if u.IsWindowVisible(h):
+                n = u.GetWindowTextLengthW(h)
+                if n:
+                    b = ctypes.create_unicode_buffer(n + 1)
+                    u.GetWindowTextW(h, b, n + 1)
+                    if "电脑同步绑定" in b.value:
+                        found[0] = h
+                        return False
+            return True
+
+        u.EnumWindows(WNDENUMPROC(cb), 0)
+        if found[0] and raise_window:
+            h = found[0]
+            u.ShowWindow(h, 9)  # SW_RESTORE
+            u.SetWindowPos(h, -1, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0040)  # HWND_TOPMOST
+            u.SetForegroundWindow(h)
+            # 保持置顶直到用户关闭窗口：避免被全屏应用挡住而误以为「闪退」
+        return bool(found[0])
+    except Exception:
+        return False
+
+
 def open_window(url: str) -> None:
-    """优先以无地址栏的独立应用窗口打开，找不到则退回默认浏览器。"""
+    """用独立浏览器配置启动无地址栏窗口，并确认窗口真的可见，避免被已有浏览器实例吞掉。"""
     candidates = []
-    for base in (
-        os.environ.get("LOCALAPPDATA", ""),
-        os.environ.get("ProgramFiles(x86)", ""),
-        os.environ.get("ProgramFiles", ""),
+    for rel in (
+        r"Microsoft\Edge\Application\msedge.exe",
+        r"Google\Chrome\Application\chrome.exe",
+        r"Google\Chrome Beta\Application\chrome.exe",
     ):
-        if not base:
-            continue
-        for rel in (
-            r"Microsoft\Edge\Application\msedge.exe",
-            r"Google\Chrome\Application\chrome.exe",
-            r"Google\Chrome Beta\Application\chrome.exe",
+        for base in (
+            os.environ.get("ProgramFiles(x86)", ""),
+            os.environ.get("ProgramFiles", ""),
+            os.environ.get("LOCALAPPDATA", ""),
         ):
+            if not base:
+                continue
             p = os.path.join(base, rel)
             if os.path.isfile(p):
                 candidates.append(p)
+                break
+    profile = os.path.join(
+        os.environ.get("LOCALAPPDATA", "") or str(app_dir()),
+        "LynkMPHar",
+        "browser_profile",
+    )
+    trace("open_window candidates=%d profile=%s" % (len(candidates), profile))
     for exe in candidates:
         try:
             subprocess.Popen(
-                [exe, "--app=" + url, "--window-size=520,860", "--window-position=center,center",
+                [exe, "--app=" + url, "--new-window", "--user-data-dir=" + profile,
+                 "--window-size=520,860", "--window-position=center,center",
                  "--disable-features=TranslateUI", "--no-first-run"],
                 close_fds=True,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
             )
-            return
-        except Exception:
+            visible = False
+            for _ in range(10):
+                time.sleep(0.5)
+                if _visible_binding_window():
+                    visible = True
+                    break
+            if visible:
+                _visible_binding_window(raise_window=True)
+            trace("open_window launched=%s visible=%s raised=%s" % (Path(exe).name, visible, visible))
+            if visible:
+                return
+        except Exception as e:
+            trace("open_window failed=%s %s" % (Path(exe).name, type(e).__name__))
             continue
     try:
         webbrowser.open(url)
-    except Exception:
-        pass
+        trace("open_window fallback webbrowser.open visible=%s" % _visible_binding_window())
+    except Exception as e:
+        trace("open_window webbrowser failed %s" % type(e).__name__)
 
 
 def main() -> int:
+    trace("main enter")
     status = load_bind_status()
     if status:
         set_state(accountHash=status["accountHash"], deviceTail=status["deviceId"],
@@ -565,22 +631,28 @@ def main() -> int:
     srv = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     port = srv.server_address[1]
     url = "http://127.0.0.1:%d/?t=%s" % (port, TOKEN)
-    LAST_SEEN[0] = time.time() + 30  # 首次打开窗口的宽限期
+    # 宽限期要远大于浏览器后台标签的定时器节流周期（Chrome 后台可降频到 60s），
+    # 否则窗口失焦/最小化 25 秒就会被误判为「窗口已关闭」而自动退出，看起来像闪退。
+    LAST_SEEN[0] = time.time() + 600
     threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.3}, daemon=True).start()
     add_log("桌面窗口已就绪（仅监听本机 127.0.0.1:%d）" % port)
+    trace("listening 127.0.0.1:%d" % port)
     open_window(url)
     print("LynkMPHar UI:", url)
     print("关闭窗口或点击「退出程序」即可结束。")
+    # 不再用「N 秒无 HTTP 请求」判定窗口关闭：Chrome 对后台/失焦标签的定时器
+    # 会节流到 60s 以上，心跳断流就会把仍在使用的程序误杀（表现为双击后自己退出）。
+    # 现在只由界面「退出程序」按钮、系统关闭进程或 Ctrl+C 结束。
+    reason = "shutdown"
     try:
         while not SHUTDOWN.is_set():
             time.sleep(0.5)
-            with LOCK:
-                busy = STATE["busy"]
-            # 浏览器窗口关闭后自动收尾，避免残留后台进程
-            if not busy and time.time() - LAST_SEEN[0] > 25 and not SHUTDOWN.is_set():
-                break
     except KeyboardInterrupt:
-        pass
+        reason = "keyboard_interrupt"
+    except Exception as e:
+        trace("loop exception %s: %s" % (type(e).__name__, e))
+        raise
+    trace("exit reason=%s" % reason)
     srv.shutdown()
     srv.server_close()
     return 0
