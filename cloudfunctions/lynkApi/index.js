@@ -530,6 +530,11 @@ async function prepareMiniProgramCredential(p) {
       token: s,
       refreshToken: String(m.refreshToken || '').trim(),
       deviceId: String(m.deviceId || '').trim(),
+      deviceIdCandidates: Array.isArray(m.deviceIdCandidates)
+        ? m.deviceIdCandidates.filter(function (d) {
+          return typeof d === 'string' && d.trim() && d.trim().length <= 64
+        }).map(function (d) { return d.trim() }).slice(0, 6)
+        : [],
       mobile: String(m.mobile || '').trim(),
       userId: String(m.userId || '').trim(),
       displayName: String(m.displayName || '').trim(),
@@ -549,7 +554,9 @@ async function prepareMiniProgramCredential(p) {
     const item = items[i]
     const r = await lynk.probeCredential(item.token, {
       refreshToken: item.refreshToken || rt,
-      deviceId: item.deviceId || did
+      deviceId: item.deviceId || did,
+      deviceIdCandidates: item.deviceIdCandidates.length ? item.deviceIdCandidates :
+        (Array.isArray(p.deviceIdCandidates) ? p.deviceIdCandidates : [])
     })
     if (r.ok) { raw = r.token || item.token; pr = r; hit = item; break }
     if (!pr || !pr.tokenInvalid) pr = r
@@ -570,7 +577,8 @@ async function prepareMiniProgramCredential(p) {
   const displayName = String(info.displayName || candMeta.displayName || p.displayName || '').trim() ||
     (mobile ? '小程序用户' + mobile.slice(-4) : '小程序用户')
   const saveRt = pr.refreshToken || candMeta.refreshToken || rt
-  const saveDid = candMeta.deviceId || did
+  // 优先采用续期实测命中的 deviceId（含实测通过的空串），其余情况沿用候选/顶层配套值
+  const saveDid = typeof pr.deviceId === 'string' ? pr.deviceId : (candMeta.deviceId || did)
   return {
     ok: true,
     probe: pr,

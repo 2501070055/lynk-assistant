@@ -100,6 +100,8 @@ _JSON_DECODER = json.JSONDecoder()
 _UID_FIELD_RE = re.compile(
     rb'\\?"(?:id|userId|user_id|uid|accountId|login_id|distinct_id)\\?"\s*:\s*\\?"?(64\d{17})'
 )
+# 显式 deviceId 字段（兼容 JSON 转义形态），只接受 20 位数字设备指纹
+_DEVICE_ID_FIELD_RE = re.compile(rb'\\?"deviceId\\?"\s*:\s*\\?"(\d{20})\\?"')
 
 
 class MEMORY_BASIC_INFORMATION(ctypes.Structure):
@@ -271,14 +273,45 @@ def normalize_dto(dto: dict[str, Any]) -> dict[str, Any] | None:
     refresh = str(dto.get("refreshToken") or "")
     if not token or not refresh:
         return None
+    device_id = str(dto.get("deviceId") or "").strip()
+    if len(device_id) > 64:
+        device_id = ""
     return {
         "token": token,
         "cepToken": str(dto.get("cepToken") or token),
         "svcToken": str(dto.get("svcToken") or token),
         "refreshToken": refresh,
+        "deviceId": device_id,
         "refreshExpireAt": dto.get("refreshExpireAt"),
         "expireAt": dto.get("expireAt"),
     }
+
+
+def _collect_nearby_device_hints(chunk: bytes, rt: str, user_hints: Counter,
+                                field_hints: Counter, window_bytes: int = 16384) -> None:
+    """在孤立令牌对象附近（同一内存区）提取 deviceId，仅作待云端验证候选，不直接拼配。"""
+    needle = b'"refreshToken":"' + rt.encode("utf-8", "ignore") + b'"'
+    pos = 0
+    hits = 0
+    while hits < 3:
+        idx = chunk.find(needle, pos)
+        if idx < 0:
+            break
+        pos = idx + 1
+        hits += 1
+        lo = max(0, idx - window_bytes)
+        hi = min(len(chunk), idx + window_bytes)
+        win = chunk[lo:hi]
+        for m in _DEVICE_ID_FIELD_RE.findall(win):
+            field_hints[m.decode()] += 1
+        try:
+            wtext = win.decode("utf-8", "ignore")
+            for obj in iter_nested_objects(wtext, "centerUserInfoDto", forward=6000):
+                did = str(obj.get("deviceId") or "").strip()
+                if re.fullmatch(r"\d{20}", did):
+                    user_hints[did] += 4
+        except Exception:
+            pass
 
 
 def _expire_int(dto: dict[str, Any]) -> int:
@@ -302,6 +335,9 @@ class ScanResult:
     # 与令牌块解耦的用户信息：独立出现的 centerUserInfoDto 对象、以及 "id":"64…" / "userId":"64…" 字段
     user_infos: dict[str, dict[str, Any]] = field(default_factory=dict)
     user_ids: Counter = field(default_factory=Counter)
+    # 按 refreshToken 归集的邻近 deviceId 线索（仅作待云端验证候选，绝不直接拼配）
+    token_user_hints: dict[str, Counter] = field(default_factory=dict)
+    token_device_hints: dict[str, Counter] = field(default_factory=dict)
     scanned_pids: list[int] = field(default_factory=list)
     bytes_read: int = 0
 
@@ -355,6 +391,13 @@ def scan_pid(pid: int, out: ScanResult) -> None:
                 rt = dto["refreshToken"]
                 if rt not in out.tokens or _expire_int(dto) > _expire_int(out.tokens[rt]):
                     out.tokens[rt] = dto
+                if dto.get("deviceId"):
+                    out.token_user_hints.setdefault(rt, Counter())[dto["deviceId"]] += 8
+                _collect_nearby_device_hints(
+                    chunk, rt,
+                    out.token_user_hints.setdefault(rt, Counter()),
+                    out.token_device_hints.setdefault(rt, Counter()),
+                )
 
             for val in re.findall(rb"(?<!\d)(\d{20})(?!\d)", chunk):
                 out.device_ids[val.decode()] += 1
@@ -717,10 +760,39 @@ class SessionInfo:
     sec_from_memory: bool
     scan: ScanResult
     confidence: bool = True
+    device_id_candidates: list[str] = field(default_factory=list)
 
     @property
     def refresh_token(self) -> str:
         return str(self.dto["refreshToken"])
+
+
+def _device_id_candidates(scan: ScanResult, dto: dict[str, Any], rt: str) -> list[str]:
+    """按证据强度排序的待验证 deviceId 列表：同令牌线索 > 结构化用户信息 > 请求体 > 频次。"""
+    out: list[str] = []
+
+    def add(value: Any) -> None:
+        s = str(value or "").strip()
+        if re.fullmatch(r"\d{20}", s) and s not in out and len(out) < 6:
+            out.append(s)
+
+    add(dto.get("deviceId"))
+    # 结构化用户信息的证据强度高于裸频次
+    user_hints = scan.token_user_hints.get(rt)
+    if user_hints:
+        for did, _cnt in user_hints.most_common(6):
+            add(did)
+    for ui in sorted(scan.user_infos.values(), key=_user_info_weight, reverse=True):
+        add(ui.get("deviceId"))
+    field_hints = scan.token_device_hints.get(rt)
+    if field_hints:
+        for did, _cnt in field_hints.most_common(6):
+            add(did)
+    for req in scan.requests.values():
+        add(req.get("deviceId"))
+    for did, _cnt in scan.device_ids.most_common(4):
+        add(did)
+    return out
 
 
 def _score_user_info(ui: dict[str, Any], scan: ScanResult, req_device_ids: set[str]) -> tuple[int, int, str]:
@@ -786,17 +858,22 @@ def collect_sessions(scan: ScanResult) -> list[SessionInfo]:
         used_rt.add(rt)
         if len(sessions) >= 8:
             return sessions
-    # 2) 低置信：独立令牌对象，deviceId / mobile / userId 留空，禁止错配续期
+    # 2) 低置信：独立令牌对象。deviceId 仅取令牌自身结构字段，其余作为待验证候选交给云端实测，
+    #    绝不把按频次猜出的 deviceId 直接当成配套字段，避免跨会话错配导致续期失败。
     for rt, dto in sorted(scan.tokens.items(), key=lambda kv: _expire_int(kv[1]), reverse=True):
         if rt in used_rt:
             continue
-        req = pick_request(scan, "")
+        own_device_id = dto.get("deviceId") or ""
+        if not re.fullmatch(r"\d{20}", own_device_id):
+            own_device_id = ""
+        req = pick_request(scan, own_device_id)
         security_info, sec_from_memory = build_security_info(scan.sec_infos, DEFAULT_DEVICE_MODEL)
         sessions.append(SessionInfo(
-            dto=dto, full_resp=None, account_id="", device_id="",
+            dto=dto, full_resp=None, account_id="", device_id=own_device_id,
             mobile="", display_name="", device_model=DEFAULT_DEVICE_MODEL,
             req=req, security_info=security_info, sec_from_memory=sec_from_memory,
             scan=scan, confidence=False,
+            device_id_candidates=_device_id_candidates(scan, dto, rt),
         ))
         used_rt.add(rt)
         if len(sessions) >= 8:
@@ -932,6 +1009,7 @@ def _credential_item(sess: SessionInfo) -> dict[str, Any]:
         "token": sess.dto["token"],
         "refreshToken": sess.refresh_token,
         "deviceId": sess.device_id,
+        "deviceIdCandidates": list(sess.device_id_candidates),
         "userId": sess.account_id,
         "mobile": sess.mobile,
         "displayName": sess.display_name,
@@ -1003,12 +1081,14 @@ def run_bind(args: argparse.Namespace, sess: SessionInfo) -> int:
           displayName=sess.display_name or "", accountMask=mask(sess.account_id, 4),
           tokenExpire=format_expire(sess.dto.get("expireAt")),
           candidates=len(credential.get("candidates") or []),
-          deviceMask=mask(sess.device_id, 5))
+          deviceMask=mask(sess.device_id, 5),
+          deviceHints=len(sess.device_id_candidates))
     print("[2/3] 准备联动绑定 ...")
     print(f"  云端接口: {cloud_url}")
     print(f"  设备标识: {device_id} | 设备名称: {device_name}")
     print(f"  账号    : {sess.display_name or '(未知)'} | id={mask(sess.account_id, 4)} | token到期: {format_expire(sess.dto.get('expireAt'))}")
-    print(f"  配套候选: {len(credential.get('candidates') or [])} 组 | 首选 deviceId={mask(sess.device_id, 5)}")
+    print(f"  配套候选: {len(credential.get('candidates') or [])} 组 | 首选 deviceId={mask(sess.device_id, 5)}"
+          f" | 待验证设备指纹 {len(sess.device_id_candidates)} 个")
     # 本地内存未直接恢复 userId 时不提前中止：云端会用上传的 token/refreshToken 探测
     # /auth/user/info 取真实账号 ID 补全；只有云端探测也拿不到时才返回 NO_LYNK_USER_ID。
     if not sess.account_id:
@@ -1095,8 +1175,10 @@ def run_bind(args: argparse.Namespace, sess: SessionInfo) -> int:
                     new_scan = scan_wechat_memory()
                     new_sessions = collect_sessions(new_scan)
                     new_cred = build_credentials(new_sessions)
-                    sig_old = [(c.get("token"), c.get("deviceId")) for c in (credential.get("candidates") or [])]
-                    sig_new = [(c.get("token"), c.get("deviceId")) for c in (new_cred.get("candidates") or [])]
+                    sig_old = [(c.get("token"), c.get("deviceId"), tuple(c.get("deviceIdCandidates") or []))
+                               for c in (credential.get("candidates") or [])]
+                    sig_new = [(c.get("token"), c.get("deviceId"), tuple(c.get("deviceIdCandidates") or []))
+                               for c in (new_cred.get("candidates") or [])]
                     if new_sessions and sig_new != sig_old:
                         credential = new_cred
                         submit["credential"] = credential

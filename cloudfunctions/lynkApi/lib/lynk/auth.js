@@ -283,7 +283,8 @@ async function ensureToken(cred) {
     return { token: token, cred: cur, mini: mini, style: style, warn: pr.ok ? null : pr }
   }
   const rt = cur.refreshToken || '', did = cur.deviceId || ''
-  if (rt && did) {
+  // 有 refreshToken 就尝试续期：deviceId 为空时由服务端校验是否允许（绑定时已实测空串可用的场景需要放行）
+  if (rt) {
     const rr = await refreshToken(rt, did)
     if (!rr.ok) {
       const why = (rr.raw && (rr.raw.message || rr.raw.code)) || ''
@@ -315,24 +316,44 @@ async function probeCredential(token, opts) {
   opts = opts || {}
   const rt = String(opts.refreshToken || '').trim()
   const did = String(opts.deviceId || '').trim()
+  const didCands = Array.isArray(opts.deviceIdCandidates) ? opts.deviceIdCandidates : []
   let raw = C.bareToken(token)
   if (!raw) return { ok: false, tokenInvalid: true, code: 'NO_TOKEN', message: '缺少 token' }
   if (raw.length < 8 || raw.length > 4096) return { ok: false, tokenInvalid: true, code: 'BAD_TOKEN', message: 'token 长度异常' }
   let pr = await probeToken(raw)
   let refreshed = null
-  if (pr.tokenInvalid && rt && did) {
-    const rr = await refreshToken(rt, did)
-    if (rr.ok && rr.token) {
-      refreshed = rr
-      raw = C.bareToken(rr.token)
-      pr = await probeToken(raw)
-      if (pr.ok || !pr.tokenInvalid) {
-        console.log('[probeCredential] token 已用 refreshToken 续期成功，签发形态=' + (pr.style || C.tokenStyleOf(raw)))
+  let matchedDid = did
+  // token 失效必须续期；token 仍有效但 deviceId 缺失时，也用 refreshToken 实测验证一条配套设备指纹，
+  // 避免落库后定时续期因 deviceId 为空而失效。候选按证据强度排序，命中即停，绝不做跨会话猜测落库。
+  if (rt && (pr.tokenInvalid || !did)) {
+    const tryDids = []
+    function pushDid(v) {
+      const s = String(v || '').trim()
+      if (!s || s.length > 64 || tryDids.indexOf(s) >= 0 || tryDids.length >= 5) return
+      tryDids.push(s)
+    }
+    if (pr.tokenInvalid) pushDid(did)
+    didCands.forEach(pushDid)
+    if (pr.tokenInvalid && !did && tryDids.length < 6) tryDids.push('') // 最后才试空 deviceId
+    for (let i = 0; i < tryDids.length; i++) {
+      const candDid = tryDids[i]
+      const rr = await refreshToken(rt, candDid)
+      if (!rr.ok || !rr.token) continue
+      const nextRaw = C.bareToken(rr.token)
+      const pr2 = await probeToken(nextRaw)
+      if (pr2.ok || !pr2.tokenInvalid) {
+        refreshed = rr
+        matchedDid = candDid
+        raw = nextRaw
+        pr = pr2
+        console.log('[probeCredential] token 已用 refreshToken 续期成功，deviceId尾号=' +
+          String(candDid || '').slice(-4) + '，签发形态=' + (pr.style || C.tokenStyleOf(raw)))
+        break
       }
     }
   }
   if (pr.tokenInvalid) {
-    const extra = refreshed ? '' : (rt && did ? '，且 refreshToken 续期失败' : '')
+    const extra = refreshed ? '' : (rt ? '，且 refreshToken 续期失败' : '')
     return { ok: false, tokenInvalid: true, code: pr.code || 'TOKEN_INVALID',
       message: friendlyTokenMessage(pr.code, pr.message, true) + extra }
   }
@@ -363,7 +384,7 @@ async function probeCredential(token, opts) {
     ok: true, tokenInvalid: false, code: pr.code || '', message: pr.message || '',
     warning: pr.ok ? '' : (pr.message || ''), info: info,
     style: style, mini: style === 'bare', tokenKind: style === 'bare' ? 'miniprogram' : 'app',
-    token: raw, refreshed: !!refreshed,
+    token: raw, refreshed: !!refreshed, deviceId: refreshed ? matchedDid : did,
     refreshToken: (refreshed && refreshed.refreshToken) || rt,
     expireAt: refreshed && refreshed.expireAt,
     refreshExpireAt: refreshed && refreshed.refreshExpireAt
