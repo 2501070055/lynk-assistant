@@ -33,4 +33,5 @@ lynk_credentials_*.json
 .workbuddy/hosts.backup
 .workbuddy/ref-lynkco/
 .workbuddy/.bind-device-key
+.workbuddy/fixture_memory.har
 

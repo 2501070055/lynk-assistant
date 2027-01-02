@@ -380,6 +380,12 @@ def scan_pid(pid: int, out: ScanResult) -> None:
                 if rt not in out.tokens or _expire_int(dto) >= _expire_int(out.tokens[rt]):
                     out.tokens[rt] = dto
                 out.responses[rt] = obj
+                # 完整登录响应附近同样收集 deviceId 线索（仅作待云端实测候选，不直接拼配首选 deviceId）
+                _collect_nearby_device_hints(
+                    chunk, rt,
+                    out.token_user_hints.setdefault(rt, Counter()),
+                    out.token_device_hints.setdefault(rt, Counter()),
+                )
 
             # 单独的令牌对象：{"token":"...","cepToken":...}
             for obj in iter_json_objects(text, '"refreshToken":"', back=600, forward=400):
@@ -777,17 +783,17 @@ def _device_id_candidates(scan: ScanResult, dto: dict[str, Any], rt: str) -> lis
             out.append(s)
 
     add(dto.get("deviceId"))
-    # 结构化用户信息的证据强度高于裸频次
+    # 与本令牌同会话邻近的证据强度最高（登录响应/登录请求体），其次解耦的结构化用户信息
     user_hints = scan.token_user_hints.get(rt)
     if user_hints:
         for did, _cnt in user_hints.most_common(6):
             add(did)
-    for ui in sorted(scan.user_infos.values(), key=_user_info_weight, reverse=True):
-        add(ui.get("deviceId"))
     field_hints = scan.token_device_hints.get(rt)
     if field_hints:
         for did, _cnt in field_hints.most_common(6):
             add(did)
+    for ui in sorted(scan.user_infos.values(), key=_user_info_weight, reverse=True):
+        add(ui.get("deviceId"))
     for req in scan.requests.values():
         add(req.get("deviceId"))
     for did, _cnt in scan.device_ids.most_common(4):
@@ -854,6 +860,7 @@ def collect_sessions(scan: ScanResult) -> list[SessionInfo]:
             mobile=mobile, display_name=display_name, device_model=device_model,
             req=req, security_info=security_info, sec_from_memory=sec_from_memory,
             scan=scan, confidence=True,
+            device_id_candidates=_device_id_candidates(scan, dto, rt),
         ))
         used_rt.add(rt)
         if len(sessions) >= 8:
