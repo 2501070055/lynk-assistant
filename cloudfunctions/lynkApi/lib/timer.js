@@ -10,7 +10,7 @@ const {
   PARTNER_RALLY_MAX_PER_RUN
 } = require('./constants.js')
 const { bjDateStr, bjDateTimeStr, bjDayEndTs, credInvalidUntil, credInvalidActive } = require('./calendar.js')
-const { hasMailConfig, sendMail, scheduleBatchMailText } = require('./mail.js')
+const { hasMailConfig, sendMail, scheduleBatchMailText, taskSucceeded } = require('./mail.js')
 const { ok, fail } = require('./response.js')
 
 const log = require('./logger.js').scope('timer')
@@ -46,7 +46,7 @@ async function sendScheduleBatchMail(oid, status, tasks, isUpdate) {
   try {
     const map = tasks || {}
     const keys = Object.keys(map)
-    const okCount = keys.filter(function (k) { return map[k] && map[k].ok }).length
+    const okCount = keys.filter(function (k) { return taskSucceeded(k, map[k]) }).length
     await db.collection(C_MAIL_LOG).add({ data: {
       _openid: oid, at: now, day: bjDateStr(now),
       total: keys.length, okCount: okCount, failCount: keys.length - okCount,

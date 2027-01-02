@@ -36,6 +36,19 @@ function hasMailConfig(st) {
 // include: { sign, share, partner, comment, supplement, coupon } —— 邮件内容开关
 //   （只决定邮件里是否包含该任务信息，与「任务是否执行」无关；执行由控制台定时任务配置独占控制）。
 //   缺省视为全部显示，兼容老用户。
+// 单项任务成功判定：与合集邮件正文完全同口径。
+// 签到任务在 batchTaskResults 中落库为聚合结构 { sign:{ok,...}, status, steps }，
+// ok 在 r.sign.ok，不能直接读 r.ok；其余任务直接读 r.ok。
+function taskSucceeded(key, r) {
+  if (!r) return false
+  if (key === 'sign') {
+    const agg = r.sign ? r : null
+    const sg = agg ? agg.sign : r
+    return !!(sg && sg.ok)
+  }
+  return !!r.ok
+}
+
 function scheduleBatchMailText(status, tasks, include, isUpdate) {
   const inc = include || {}
   const show = function (k) { return inc[k] !== false }
@@ -51,7 +64,7 @@ function scheduleBatchMailText(status, tasks, include, isUpdate) {
   if (show('sign') && t.sign) {
     const signAgg = t.sign.sign ? t.sign : null
     const sg = signAgg ? signAgg.sign : t.sign
-    lines.push('【定时签到】' + (sg.ok ? '成功' : '失败'))
+    lines.push('【定时签到】' + (taskSucceeded('sign', t.sign) ? '成功' : '失败'))
     if (sg.ok) {
       if (sg.msg) lines.push('  结果：' + sg.msg)
       const cd = sg.continueDays != null ? sg.continueDays
@@ -136,5 +149,6 @@ module.exports = {
   buildTransporter: buildTransporter,
   sendMail: sendMail,
   hasMailConfig: hasMailConfig,
+  taskSucceeded: taskSucceeded,
   scheduleBatchMailText: scheduleBatchMailText
 }
